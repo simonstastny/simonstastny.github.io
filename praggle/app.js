@@ -20,6 +20,7 @@
       setKu: "Katastrální území",
       setMc: "Městské části",
       newGame: "Nová hra",
+      sheetToggle: "Sbalit / rozbalit panel",
       loading: "Načítám…",
       loadFailed: (m) => `Nepodařilo se načíst data (${m}).`,
       task: (n) => `Spojte je co nejméně čtvrtěmi. Nejkratší cesta vede přes ${n}.`,
@@ -65,6 +66,7 @@
       setKu: "Cadastral areas",
       setMc: "City districts",
       newGame: "New game",
+      sheetToggle: "Collapse / expand panel",
       loading: "Loading…",
       loadFailed: (m) => `Failed to load the data (${m}).`,
       task: (n) => `Connect them through as few districts as you can. The shortest route goes through ${n}.`,
@@ -165,7 +167,9 @@
     container: "map",
     bounds: PRAGUE_BOUNDS,
     fitBoundsOptions: { padding: 20 },
-    maxBounds: [[13.9, 49.8], [15.0, 50.3]],
+    // Generous: on phones the panel covers the lower half, and the southern
+    // districts must still be draggable above it.
+    maxBounds: [[13.5, 49.5], [15.4, 50.6]],
     attributionControl: { compact: true },
     locale: T.mapLocale,
     dragRotate: false,
@@ -333,6 +337,7 @@
     $("task").textContent = T.task(game.min);
     $("guess").value = "";
     $("guess").disabled = false;
+    setCollapsed(false);
     hideSuggest();
     setMsg("");
     clearInterval(ticker);
@@ -614,6 +619,27 @@
   }
   (vv ?? window).addEventListener("resize", onViewport);
   vv?.addEventListener("scroll", onViewport);
+
+  // Phones: fold the panel to see the map. A tap on the handle toggles it, a
+  // swipe down folds and a swipe up unfolds.
+  const $handle = $("sheet-handle");
+  function setCollapsed(on) {
+    if (document.body.classList.contains("collapsed") === on) return;
+    document.body.classList.toggle("collapsed", on);
+    $handle.setAttribute("aria-expanded", String(!on));
+    refitSoon();
+  }
+  let dragY = null;
+  $handle.addEventListener("pointerdown", (e) => { dragY = e.clientY; $handle.setPointerCapture(e.pointerId); });
+  $handle.addEventListener("pointerup", (e) => {
+    if (dragY === null) return;
+    const dy = e.clientY - dragY;
+    dragY = null;
+    setCollapsed(Math.abs(dy) < 10 ? !document.body.classList.contains("collapsed") : dy > 0);
+  });
+  $handle.addEventListener("pointercancel", () => { dragY = null; });
+  // Keyboard (Enter/Space): a click without a pointer before it.
+  $handle.addEventListener("click", (e) => { if (e.detail === 0) setCollapsed(!document.body.classList.contains("collapsed")); });
 
   // Once the keyboard and the panel have settled, show start, end and the guesses again.
   let refitTimer;

@@ -16,6 +16,10 @@
 
   <!-- Texts are Czech; app.js swaps them for English (keys in its I18N table). -->
   <div id="sidebar">
+    <!-- Phones only: tap (or swipe) to fold the panel down to start → end and the clock. -->
+    <button id="sheet-handle" type="button" aria-expanded="true" aria-controls="panel"
+            title="Sbalit / rozbalit panel" aria-label="Sbalit / rozbalit panel"
+            data-i18n-title="sheetToggle" data-i18n-label="sheetToggle"><span></span></button>
     <header id="brand">
       <!-- The logo's letters are coloured like a finished route; the dark
            variant only lightens the grey "p", "l" and "e". -->

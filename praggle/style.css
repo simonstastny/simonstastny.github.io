@@ -192,6 +192,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #how-score { margin-top: 10px; }
 
 /* ---- Phones: the panel becomes a bottom sheet; logo and language stay on top. */
+#sheet-handle { display: none; }
+
 @media (max-width: 640px) {
   #sidebar {
     top: auto; left: 0; right: 0; width: auto;
@@ -206,6 +208,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
     border: 1px solid var(--border); border-bottom: 0; border-radius: 16px 16px 0 0;
     box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.15);
   }
+  /* The grab handle: a full-width strip at the top of the sheet. */
+  #sheet-handle {
+    display: block; flex: none; width: calc(100% + 24px); height: 22px; margin: -12px -12px 0;
+    padding: 0; border: 0; background: none; cursor: pointer; touch-action: none;
+  }
+  #sheet-handle span { display: block; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--muted); opacity: 0.45; }
+  /* Folded: only start → end and the clock (or the final time). */
+  body.collapsed #panel > :not(.route), body.collapsed #how { display: none; }
+  body.collapsed #panel { padding-bottom: 0; }
   #brand { position: fixed; top: 10px; left: 10px; right: 58px; pointer-events: none; }
   #logo img { width: 110px; }
   #panel, .box { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 10px; }
@@ -222,7 +233,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
   /* Typing (the keyboard is up): only the guess box and the hint button, side
      by side, so the map keeps the rest of the screen. */
-  body.typing #brand, body.typing .set-row, body.typing .route, body.typing #how,
+  body.typing #sheet-handle, body.typing #brand, body.typing .set-row, body.typing .route, body.typing #how,
   body.typing #guesses, body.typing #attempts, body.typing #bar { display: none; }
   /* visible: the suggestions open upwards over the map. */
   body.typing #sidebar { padding-bottom: 10px; overflow: visible; }
