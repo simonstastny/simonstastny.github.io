@@ -1,0 +1,1718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Rodokmen</title>
+<style>
+:root{
+  --bg:#f4f5f7; --dot:#d3d7dd; --panel:#ffffff; --text:#1c2024; --muted:#6b7280; --border:#e2e5e9;
+  --node:#ffffff; --node-stroke:#c3c9d2; --accent:#3b5bdb; --danger:#d93a40; --hover:#f0f2f5;
+  --link:#8b93a0; --m:#4f7fd9; --f:#d65c8a; --u:#a2a9b3;
+  --shadow:0 2px 10px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16181b; --dot:#2c3036; --panel:#1f2226; --text:#e8eaed; --muted:#9aa1ab; --border:#33373d;
+    --node:#272b30; --node-stroke:#50565f; --accent:#7c9cff; --danger:#ff6b70; --hover:#2a2e33;
+    --link:#7d8490; --m:#78a0f0; --f:#ee86ad; --u:#7d8490;
+    --shadow:0 2px 12px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+svg#cv{position:fixed;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;touch-action:none;cursor:default;
+  background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px)}
+svg#cv.panning{cursor:grabbing}
+svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;fill:var(--text);pointer-events:none}
+
+/* people */
+.person{cursor:pointer;transition:opacity .2s}
+.person .card{fill:var(--node);stroke:var(--node-stroke);stroke-width:1.2}
+.person:hover .card{stroke:var(--accent)}
+.person.sel .card{stroke:var(--accent);stroke-width:2.5}
+.person.dim{opacity:.32}
+.person.hit .card{stroke:var(--accent);stroke-width:2}
+.person .bar.m{fill:var(--m)} .person .bar.f{fill:var(--f)} .person .bar.u{fill:var(--u)}
+.person .t1{font-size:13px;font-weight:500}
+.person .t2{font-size:13px;font-weight:700}
+.person .t3{font-size:11px;fill:var(--muted)}
+.person .t1.none{fill:var(--muted);font-style:italic;font-weight:400}
+
+/* family lines */
+#edges path{fill:none;stroke:var(--link);stroke-width:1.6;stroke-linejoin:round;transition:opacity .2s}
+#edges path.div{stroke-dasharray:6 4}
+#edges path.prt{stroke-dasharray:1.5 4;stroke-linecap:round}
+svg.lineage #edges path{opacity:.35}
+#hl path{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+
+/* quick-add buttons around the selected person */
+.hbtn{cursor:pointer}
+.hbtn circle{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
+.hbtn path{stroke:#fff;stroke-width:2;stroke-linecap:round}
+.hbtn:hover circle{filter:brightness(1.12)}
+
+/* panels */
+.panel{position:fixed;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+#side{left:12px;top:12px;width:270px;max-height:calc(100% - 24px);display:flex;flex-direction:column;padding:12px}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 10px}
+#side.collapsed #search,#side.collapsed #plist,#side.collapsed .sidefoot{display:none}
+#side.collapsed .sidehead{margin:0}
+#collapse{width:34px;height:30px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--text);background:none;border:none;border-radius:8px;margin:-4px -4px -4px 0;flex:none}
+#collapse:hover{background:none;color:var(--accent)}
+/* the linked file: sync dot, name, status */
+.filerow{flex:1;min-width:0;display:flex;align-items:center;gap:9px;text-align:left;background:none;border:none;padding:3px 6px;margin:-3px 0 -3px -6px;border-radius:6px}
+.filerow:hover{background:var(--hover)}
+.fcol{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.fname{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fstat{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.syncdot{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid var(--muted)}
+.syncdot.ok{background:#22C55E;border-color:#22C55E}
+.syncdot.busy{background:#e2a400;border-color:#e2a400;animation:pulse 1s ease-in-out infinite}
+.syncdot.bad{background:var(--danger);border-color:var(--danger)}
+@keyframes pulse{50%{opacity:.35}}
+#plist{list-style:none;margin:8px -6px 0;padding:0 0 0;overflow:auto;flex:1;min-height:0}
+#plist li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer}
+#plist li:hover{background:var(--hover)}
+#plist li.on{background:var(--hover);font-weight:600}
+#plist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plist .yr{color:var(--muted);font-size:11px;font-weight:400;white-space:nowrap}
+.none-msg{color:var(--muted);padding:4px 8px}
+.sidefoot{border-top:1px solid var(--border);margin:8px -12px 0;padding:10px 12px 0;display:flex;flex-direction:column;gap:6px}
+.stats{color:var(--muted);font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;background:var(--u)}
+.dot.m{background:var(--m)} .dot.f{background:var(--f)}
+
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=search],select,textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;outline:none;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:64px}
+button{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{background:var(--hover)}
+button.danger{color:var(--danger)}
+button.x{border:none;background:none;padding:0 4px;color:var(--muted);font-size:16px;line-height:1}
+button.x:hover{color:var(--danger)}
+button.add{border-style:dashed;color:var(--accent);font-weight:600;padding:4px 9px;font-size:12px}
+button.add.plain{border-style:solid;color:var(--muted);font-weight:400}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.08);background:var(--accent)}
+label.chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer}
+label.chk input{margin:0}
+kbd{border:1px solid var(--border);border-radius:4px;padding:0 4px;font:inherit;font-size:11px}
+
+#topright{position:fixed;right:12px;top:12px;display:flex;align-items:center;gap:18px}
+#brand{display:flex;align-items:center;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}
+#brand svg{display:block;flex:none}
+#brand .word{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1;padding-bottom:2px;
+  background:linear-gradient(90deg,#9b3df0,#4b55ea);-webkit-background-clip:text;background-clip:text;color:transparent}
+#tools{position:static;display:flex;gap:6px;padding:6px}
+#tools button{border-color:transparent;display:inline-flex;align-items:center;gap:6px}
+#tools .ico{font-size:20px;line-height:1}
+#tools .mobile-only{display:none}
+.menunote{padding:6px 10px;max-width:260px;color:var(--muted);font-size:12px}
+#pop button.danger{color:var(--danger)}
+
+#insp{right:12px;top:64px;width:330px;max-height:calc(100% - 130px);overflow:auto;padding:14px}
+.ihead{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.avatar{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;background:var(--u)}
+.avatar.m{background:var(--m)} .avatar.f{background:var(--f)}
+.ihead .tt{flex:1;min-width:0}
+.ihead .title{font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ihead .sub{color:var(--muted);font-size:12px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 5px;display:flex;align-items:center;gap:6px}
+.lbl .grow{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stack{display:flex;flex-direction:column;gap:6px}
+.seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:none;border-radius:0;background:var(--bg);padding:5px 6px;font-size:12px;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button.on{background:var(--accent);color:#fff}
+.rel{list-style:none;margin:0;padding:0}
+.rel li{display:flex;align-items:center;gap:7px;padding:3px 0}
+.rel a{color:inherit;text-decoration:none;cursor:pointer;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rel a:hover{color:var(--accent)}
+.rel .yr{color:var(--muted);font-size:11px;white-space:nowrap}
+.rel .tag{color:var(--muted);font-size:11px;border:1px solid var(--border);border-radius:999px;padding:0 6px}
+.rel .sp{flex:1}
+.btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.union{border:1px solid var(--border);border-radius:8px;padding:8px 9px;margin-bottom:8px}
+.union .uh{display:flex;align-items:center;gap:7px}
+.union .uh a,.union .uh .unk{flex:1;min-width:0}
+.union .unk{color:var(--muted);font-style:italic}
+.union .row{display:flex;gap:6px;margin-top:6px}
+.union .row select{width:100%}
+.union .row.caps span{flex:1;font-size:11px;color:var(--muted)}
+.union .kids{margin:6px 0 0 6px;padding-left:10px;border-left:2px solid var(--border)}
+.muted{color:var(--muted)}
+.foot{margin-top:16px;display:flex;justify-content:space-between;gap:6px}
+.hint{color:var(--muted);font-size:11px}
+
+#zoom{right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:4px}
+#zoom button{border:none;min-width:30px}
+
+#pop{padding:6px;display:flex;flex-direction:column;gap:2px;z-index:45;min-width:180px;max-width:280px}
+#pop button{border:none;text-align:left;display:flex;align-items:center;gap:8px}
+#pop .sep{height:1px;background:var(--border);margin:4px 2px}
+#pop .ttl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:4px 6px}
+#pop ul{list-style:none;margin:4px 0 0;padding:0;max-height:260px;overflow:auto}
+#pop li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer}
+#pop li:hover,#pop li.on{background:var(--hover)}
+#pop li .yr{margin-left:auto;color:var(--muted);font-size:11px}
+
+#empty{left:50%;top:50%;transform:translate(-50%,-50%);padding:24px 28px;text-align:center;max-width:380px}
+#empty h2{margin:0 0 6px;font-size:17px}
+#empty p{color:var(--muted);margin:0 0 16px}
+#empty .btns{justify-content:center}
+#exp{left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 24px));padding:16px;z-index:50}
+#exp .prev{margin:10px 0 4px;height:170px;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:conic-gradient(var(--hover) 25%,transparent 0 50%,var(--hover) 0 75%,transparent 0) 0 0/16px 16px}
+#exp .prev img{max-width:100%;max-height:100%;display:block}
+#exp .go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#exphint{left:50%;top:14px;transform:translateX(-50%);padding:8px 8px 8px 14px;display:flex;align-items:center;gap:12px;z-index:55}
+body.exportsel svg#cv{cursor:crosshair}
+#marq{position:fixed;border:1.5px dashed var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);pointer-events:none;z-index:4}
+#toast{left:50%;bottom:60px;transform:translateX(-50%);padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+#toast.show{opacity:1}
+.sheetx{display:none}
+
+/* Phones and other narrow screens */
+@media (max-width: 720px){
+  /* the logo goes to the bottom-left corner; the file row and the actions are one panel across the top */
+  #brand{position:fixed;left:12px;bottom:12px}
+  #brand .word{font-size:22px}
+  #topright{left:12px}
+  #tools{flex:1;min-width:0;gap:2px;padding:4px}
+  #tools .mobile-only{display:flex}
+  #tools #filerow2{flex:1 1 90px;min-width:44px;margin:0;padding:4px 6px}
+  #tools button{white-space:nowrap;padding:6px 6px}
+  #tools .ico{font-size:16px}
+  #side{display:none}
+  body.sheet-side #side{display:flex;left:0;top:0;right:0;bottom:0;width:auto;max-height:none;border-radius:0;border:none;padding:16px;z-index:25}
+  body.sheet-side #side #collapse{display:none}
+  body.sheet-side .sheetx{display:flex}
+  #insp{left:0;right:0;bottom:0;top:auto;width:auto;max-height:62%;border-radius:14px 14px 0 0;border-bottom:none;padding:14px 16px 24px;z-index:20}
+  .sheetx{position:fixed;top:12px;right:12px;width:40px;height:40px;z-index:40;align-items:center;justify-content:center;padding:0;border-radius:50%;background:var(--hover)}
+}
+</style>
+</head>
+<body>
+<svg id="cv">
+  <defs><clipPath id="cardclip"><rect width="172" height="66" rx="9"/></clipPath></defs>
+  <g id="world">
+    <g id="edges"></g>
+    <g id="hl"></g>
+    <g id="nodes"></g>
+    <g id="handles"></g>
+  </g>
+</svg>
+
+<div id="side" class="panel">
+  <div class="sidehead"><button id="filerow" class="filerow"><span class="syncdot"></span><span class="fcol"><span class="fname"></span><span class="fstat"></span></span></button><button id="collapse"></button></div>
+  <input type="search" id="search" placeholder="Find a person…  /" autocomplete="off">
+  <ul id="plist"></ul>
+  <div class="sidefoot">
+    <label class="chk"><input type="checkbox" id="optLineage"> Highlight lineage</label>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+<button class="sheetx" id="sideclose" aria-label="Close">✕</button>
+
+<div id="topright">
+<div id="brand" role="img" aria-label="Rodokmen">
+  <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e04bd0"/><stop offset=".5" stop-color="#8b45f0"/><stop offset="1" stop-color="#3f7cf2"/></linearGradient></defs>
+    <path d="M18 13v5M8 26v-8h20v8" fill="none" stroke="url(#lg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="11" y="2" width="14" height="11" rx="4" fill="#d94bd6" opacity=".9"/>
+    <rect x="1" y="24" width="14" height="11" rx="4" fill="#8b45f0" opacity=".9"/>
+    <rect x="21" y="24" width="14" height="11" rx="4" fill="#3f86f2" opacity=".9"/>
+  </svg>
+  <span class="word">Rodokmen</span>
+</div>
+<div id="tools" class="panel">
+  <button id="filerow2" class="filerow mobile-only" aria-label="File options"><span class="syncdot"></span><span class="fcol"><span class="fname"></span></span></button>
+  <button id="bAdd" title="Add a person who isn't related to anyone yet">+ Person</button>
+  <button id="bUndo" title="Cmd/Ctrl+Z"><span class="ico">⎌</span> Undo</button>
+  <button class="mobile-only" id="bPeople" title="People">☰</button>
+  <input type="file" id="file" accept="application/json,.json,.gramps,.xml,application/xml,application/gzip" hidden>
+</div>
+</div>
+
+<div id="insp" class="panel" hidden></div>
+
+<div id="zoom" class="panel">
+  <button id="zOut" title="Zoom out">−</button><button id="zpct" title="Zoom to 100%">100%</button><button id="zIn" title="Zoom in">+</button><button id="bFit" title="Show the whole tree (F)">Fit</button>
+</div>
+
+<div id="empty" class="panel" hidden>
+  <h2>Start your family tree</h2>
+  <p>Add the first person, then grow the tree with the <b>+</b> buttons around them: parents above, partners beside, children below.</p>
+  <div class="btns"><button class="primary" id="eAdd">Add the first person</button><button id="eSample">Load a sample family</button></div>
+</div>
+<div id="pop" class="panel" hidden></div>
+<div id="toast" class="panel"></div>
+<div id="exp" class="panel" hidden></div>
+<div id="exphint" class="panel" hidden>Drag on the tree to choose the area <button id="exphintx">Cancel</button></div>
+<div id="marq" hidden></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const KEY = 'rodokmen';
+// Geometry of the tree, in world units
+const CW = 172, CH = 66;      // a person's card
+const PGAP = 30;              // between partners
+const SGAP = 26;              // between siblings (and units that share parents)
+const FGAP = 60;              // between unrelated families on one row
+const GENH = 176;             // from one generation to the next
+const CGAP = 140;             // between unconnected trees
+
+// ---------- state ----------
+// persons: {id, given, surname, birthSurname, sex:'m'|'f'|'u', birth:{date,place}, deceased, death:{date,place}, notes}
+// unions:  {id, partners:[id, id?], kind:'married'|'partners'|'divorced'|'separated', since, until, children:[id]}
+// A child belongs to at most one union (its parents). Dates are free text, as genealogy dates often are ("abt 1850").
+const uid = () => Math.random().toString(36).slice(2, 10);
+function blankPerson(o = {}) {
+  return {id: uid(), given: '', surname: '', birthSurname: '', sex: 'u', birth: {date: '', place: ''}, deceased: false, death: {date: '', place: ''}, notes: '', ...o};
+}
+function normalize(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const persons = (Array.isArray(d.persons) ? d.persons : []).filter(p => p && p.id).map(p => ({...blankPerson(), ...p, birth: {date: '', place: '', ...p.birth}, death: {date: '', place: '', ...p.death}}));
+  const ids = new Set(persons.map(p => p.id)), taken = new Set();
+  const unions = (Array.isArray(d.unions) ? d.unions : []).filter(u => u && u.id).map(u => {
+    const partners = [...new Set((u.partners || []).filter(x => ids.has(x)))].slice(0, 2);
+    const children = [...new Set((u.children || []).filter(x => ids.has(x) && !partners.includes(x) && !taken.has(x)))];
+    children.forEach(c => taken.add(c));
+    return {id: u.id, partners, kind: u.kind || 'married', since: u.since ?? u.date ?? '', until: u.until || '', children};
+  }).filter(u => u.partners.length && (u.children.length || u.partners.length === 2));
+  return {persons, unions, view: d.view || {x: innerWidth / 2, y: innerHeight / 2, k: 1}, opts: {lineage: true, ...d.opts}, savedAt: +d.savedAt || 0};
+}
+function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('kindred'))); } catch { return normalize(null); } } // 'kindred': the project's working name
+let S = load();
+let sel = null;            // selected person id
+let undoStack = [];
+let saveT;
+// What is written to localStorage and to the linked file.
+const serialize = () => ({app: 'rodokmen', version: 1, persons: S.persons, unions: S.unions, view: S.view, opts: S.opts, savedAt: S.savedAt});
+function save() { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch (e) { toast('Could not save: ' + e.message); } fileSoon(); }
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
+function pushUndo() { undoStack.push(JSON.stringify({persons: S.persons, unions: S.unions})); if (undoStack.length > 100) undoStack.shift(); }
+// Every change to who is related to whom goes through here: undo point, save, new layout, redraw.
+function mutate(fn, opts = {}) { pushUndo(); const r = fn(); save(); relayout(opts); return r; }
+function doUndo() {
+  if (!undoStack.length) return toast('Nothing to undo');
+  Object.assign(S, JSON.parse(undoStack.pop()));
+  if (sel && !person(sel)) sel = null;
+  save(); relayout();
+}
+
+// ---------- relations ----------
+const R = {P: new Map(), parentU: new Map(), unionsOf: new Map()};
+function rebuildRel() {
+  R.P = new Map(S.persons.map(p => [p.id, p]));
+  R.parentU = new Map(); R.unionsOf = new Map(S.persons.map(p => [p.id, []]));
+  for (const u of S.unions) { u.partners.forEach(x => R.unionsOf.get(x)?.push(u)); u.children.forEach(c => R.parentU.set(c, u)); }
+  for (const list of R.unionsOf.values()) list.sort((a, b) => sinceKey(a) - sinceKey(b));
+}
+const person = id => R.P.get(id);
+const parentsOf = id => R.parentU.get(id)?.partners || [];
+const unionsOf = id => R.unionsOf.get(id) || []; // in order of their start date
+const partnersOf = id => unionsOf(id).flatMap(u => u.partners.filter(x => x !== id));
+const childrenOf = id => unionsOf(id).flatMap(u => u.children);
+function ancestors(id) { const out = new Set(), st = [id]; while (st.length) for (const p of parentsOf(st.pop())) if (!out.has(p)) { out.add(p); st.push(p); } return out; }
+function descendants(id) { const out = new Set(), st = [id]; while (st.length) for (const c of childrenOf(st.pop())) if (!out.has(c)) { out.add(c); st.push(c); } return out; }
+function siblingsOf(id) {
+  const pu = R.parentU.get(id); if (!pu) return [];
+  const full = pu.children.filter(c => c !== id).sort(byBirth).map(c => ({id: c, half: false}));
+  const half = [];
+  for (const par of pu.partners) for (const u of unionsOf(par).slice().sort((a, b) => sinceKey(a) - sinceKey(b))) if (u !== pu)
+    for (const c of u.children.slice().sort(byBirth)) if (!half.some(h => h.id === c)) half.push({id: c, half: true});
+  return [...full, ...half];
+}
+
+// ---------- display helpers ----------
+const yearOf = s => (String(s || '').match(/\d{4}/) || [])[0] || '';
+// A sortable number for a free-text date: 1925, "Apr 1925", "12 Apr 1925", "12.4.1925", "12/4/1925", "1925-04-12".
+// Without a year it sorts last.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function dateKey(s) {
+  s = String(s || '').toLowerCase();
+  const y = s.match(/\d{4}/); if (!y) return Infinity;
+  let m = 0, d = 0, t;
+  if ((t = s.match(/\d{4}-(\d{1,2})(?:-(\d{1,2}))?/))) { m = +t[1]; d = +(t[2] || 0); }
+  else if ((t = s.match(/(\d{1,2})\s*[./]\s*(\d{1,2})\s*[./]\s*\d{4}/))) { d = +t[1]; m = +t[2]; }
+  else { const i = MONTHS.findIndex(x => s.includes(x)); if (i >= 0) { m = i + 1; const dd = s.match(/\b(\d{1,2})\b/); if (dd) d = +dd[1]; } }
+  return +y[0] * 10000 + m * 100 + d;
+}
+const bornKey = id => dateKey(person(id)?.birth.date);
+const byBirth = (a, b) => bornKey(a) - bornKey(b);
+const sinceKey = u => dateKey(u.since);
+function years(p) {
+  const b = yearOf(p.birth.date), d = yearOf(p.death.date);
+  if (p.deceased) return b || d ? `${b || '?'} – ${d || '?'}` : '†';
+  return b ? `b. ${b}` : '';
+}
+const fullName = p => [p.given, p.surname].filter(Boolean).join(' ') || 'Unnamed';
+const initials = p => ((p.given || '')[0] || '') + ((p.surname || '')[0] || '') || '?';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const mctx = document.createElement('canvas').getContext('2d');
+function fitText(s, font, max) {
+  mctx.font = font;
+  if (mctx.measureText(s).width <= max) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (mctx.measureText(s.slice(0, m) + '…').width <= max) lo = m; else hi = m - 1; }
+  return s.slice(0, lo).trimEnd() + '…';
+}
+const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+
+// ---------- layout ----------
+// Generations go in rows. Partners on one row are kept together as a "unit"; units are ordered on each row to
+// keep crossings low (barycentre sweeps), then slid sideways so that children sit under their parents
+// (a least-squares fit that keeps the order and the minimum gaps, solved row by row with isotonic regression).
+let L = {pos: new Map(), gen: new Map(), adjacent: new Set()};
+function computeLayout() {
+  const gen = new Map(), comps = [];
+  for (const start of S.persons) {
+    if (gen.has(start.id)) continue;
+    const comp = [], q = [start.id]; gen.set(start.id, 0);
+    const visit = (x, g) => { if (!gen.has(x)) { gen.set(x, g); q.push(x); } };
+    while (q.length) {
+      const id = q.shift(), g = gen.get(id); comp.push(id);
+      for (const u of unionsOf(id)) { u.partners.forEach(x => visit(x, g)); u.children.forEach(c => visit(c, g + 1)); }
+      const pu = R.parentU.get(id); if (pu) { pu.partners.forEach(x => visit(x, g - 1)); pu.children.forEach(x => visit(x, g)); }
+    }
+    comps.push(comp);
+  }
+  // Partners share a row and children go below both parents: settle conflicts by pushing people down.
+  for (let it = 0; it < 80; it++) {
+    let ch = false;
+    for (const u of S.unions) {
+      const g = Math.max(...u.partners.map(x => gen.get(x)));
+      for (const x of u.partners) if (gen.get(x) !== g) { gen.set(x, g); ch = true; }
+      for (const c of u.children) if (gen.get(c) <= g) { gen.set(c, g + 1); ch = true; }
+    }
+    if (!ch) break;
+  }
+  const pos = new Map(), adjacent = new Set();
+  let offX = 0;
+  for (const comp of comps) {
+    const g0 = Math.min(...comp.map(id => gen.get(id)));
+    comp.forEach(id => gen.set(id, gen.get(id) - g0));
+    const cp = layoutComponent(comp, gen, adjacent);
+    let x0 = Infinity, x1 = -Infinity;
+    for (const v of cp.values()) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); }
+    for (const [id, v] of cp) pos.set(id, {x: v.x - x0 + offX, y: v.y});
+    offX += x1 - x0 + CW + CGAP;
+  }
+  return {pos, gen, adjacent};
+}
+
+function layoutComponent(ids, gen, adjacent) {
+  const inComp = new Set(ids);
+  const sameRowPartners = id => partnersOf(id).filter(x => inComp.has(x) && gen.get(x) === gen.get(id));
+  // 1. units: people joined by partnerships on the same row
+  const unitOf = new Map(), units = [], seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const cl = [], st = [id]; seen.add(id);
+    while (st.length) { const x = st.pop(); cl.push(x); for (const y of sameRowPartners(x)) if (!seen.has(y)) { seen.add(y); st.push(y); } }
+    const un = {members: orderCluster(cl, sameRowPartners), g: gen.get(id), x: 0};
+    un.w = un.members.length * CW + (un.members.length - 1) * PGAP;
+    un.members.forEach((m, i) => unitOf.set(m, {un, i}));
+    units.push(un);
+  }
+  const off = m => unitOf.get(m).i * (CW + PGAP) + CW / 2;
+  const cx = m => unitOf.get(m).un.x + off(m);
+  const attach = u => {
+    const ps = u.partners.filter(x => unitOf.has(x));
+    if (!ps.length) return null;
+    if (ps.length === 2 && gen.get(ps[0]) === gen.get(ps[1])) return (cx(ps[0]) + cx(ps[1])) / 2;
+    return cx(ps[0]);
+  };
+  const G = Math.max(...units.map(u => u.g));
+  const rows = Array.from({length: G + 1}, () => []);
+  units.forEach(u => rows[u.g].push(u));
+  const sharesParents = (a, b) => a.members.some(m => { const pu = R.parentU.get(m); return pu && b.members.some(n => R.parentU.get(n) === pu); });
+  const gapAfter = row => row.map((u, i) => i < row.length - 1 ? (sharesParents(u, row[i + 1]) ? SGAP : FGAP) : 0);
+  const pack = row => { let x = 0; const gaps = gapAfter(row); row.forEach((u, i) => { u.x = x; x += u.w + gaps[i]; }); };
+  const reindex = un => un.members.forEach((m, i) => unitOf.get(m).i = i);
+  rows.forEach(pack);
+
+  // 2. order each row by where the parents (going down) or the children (going up) are
+  const keyDown = un => { let s = 0, n = 0; for (const m of un.members) { const pu = R.parentU.get(m); const a = pu && attach(pu); if (a != null) { s += a; n++; } } return n ? s / n : null; };
+  const keyUp = un => { let s = 0, n = 0; for (const m of un.members) for (const u of unionsOf(m)) for (const c of u.children) if (unitOf.has(c)) { s += cx(c); n++; } return n ? s / n : null; };
+  const sortRow = (row, keyFn) => {
+    const k = new Map(row.map(u => [u, keyFn(u) ?? u.x + u.w / 2]));
+    row.sort((a, b) => k.get(a) - k.get(b));
+    pack(row);
+  };
+  // Going down, siblings stay together as one block under their parents, oldest first. Half-siblings form
+  // separate blocks, kept next to each other, each under its own parents (by date when that's a tie).
+  // A married couple whose partners both have parents in the tree goes with the family where both families
+  // still read oldest to youngest; then with the one that has more (half-)siblings on this row; then where the
+  // couple ends up on the edge facing the other family. In its block the spouse sits on the outer side.
+  const sortRowDown = row => {
+    const blocks = new Map(), loose = [];
+    const g0 = row[0]?.g;
+    const sibs = pu => pu.children.filter(c => unitOf.has(c) && gen.get(c) === g0).sort(byBirth);
+    const kin = pu => new Set(pu.partners.flatMap(p => unionsOf(p).flatMap(u => u.children)).filter(c => unitOf.has(c) && gen.get(c) === g0)).size;
+    for (const un of row) {
+      const cands = un.members.map(m => { const pu = R.parentU.get(m), a = pu && attach(pu); return a == null ? null : {m, pu, a}; }).filter(Boolean);
+      if (!cands.length) { loose.push(un); continue; }
+      let best = cands[0];
+      if (cands.length > 1) {
+        const score = c => {
+          const others = cands.filter(o => o !== c), oa = others.reduce((s, o) => s + o.a, 0) / others.length;
+          const ss = sibs(c.pu), facing = oa < c.a ? ss[0] === c.m : ss.at(-1) === c.m;
+          // the spouse stands outside their own family's block: they must be its eldest if the family is to the
+          // right of the couple (its youngest if to the left), or that family's birth order breaks
+          const spouseOK = others.every(o => { const os = sibs(o.pu); return o.a > c.a ? os[0] === o.m : os.at(-1) === o.m; });
+          return (spouseOK ? 0 : 100) - kin(c.pu) * 2 + (facing ? 0 : 1); // a tie keeps the first
+        };
+        best = cands.slice().sort((x, y) => score(x) - score(y))[0];
+      }
+      let b = blocks.get(best.pu);
+      if (!b) { b = {pu: best.pu, a: best.a, units: [], by: new Map()}; blocks.set(best.pu, b); }
+      b.units.push(un); b.by.set(un, bornKey(best.m));
+    }
+    for (const b of blocks.values()) b.units.sort((x, y) => b.by.get(x) - b.by.get(y));
+    // families that share a parent (half-siblings) form one group
+    const groups = [], groupOf = new Map();
+    for (const b of blocks.values()) {
+      const hit = [...new Set(b.pu.partners.map(p => groupOf.get(p)).filter(Boolean))];
+      let g = hit[0];
+      if (!g) { g = {blocks: []}; groups.push(g); }
+      for (const o of hit.slice(1)) { g.blocks.push(...o.blocks); groups.splice(groups.indexOf(o), 1); }
+      g.blocks.push(b);
+      for (const x of g.blocks) for (const p of x.pu.partners) groupOf.set(p, g);
+    }
+    const firstBorn = b => Math.min(...b.units.map(u => b.by.get(u)));
+    const items = groups.map(g => {
+      g.blocks.sort((x, y) => (x.a - y.a) || (sinceKey(x.pu) - sinceKey(y.pu)) || (firstBorn(x) - firstBorn(y)));
+      return {key: g.blocks.reduce((s, b) => s + b.a, 0) / g.blocks.length, units: g.blocks.flatMap(b => b.units)};
+    });
+    for (const un of row) un.locked = false;
+    for (const g of groups) { // turn couples at the ends of a family so the sibling faces the siblings
+      const all = g.blocks.flatMap(b => b.units.map(un => [un, b.pu]));
+      all.forEach(([un, pu], i) => {
+        if (un.members.length < 2 || all.length < 2 || (i > 0 && i < all.length - 1)) return;
+        const k = un.members.findIndex(m => R.parentU.get(m) === pu), mid = (un.members.length - 1) / 2;
+        if (i === 0 ? k < mid : k > mid) { un.members.reverse(); reindex(un); }
+        un.locked = true;
+      });
+    }
+    for (const un of loose) items.push({key: un.x + un.w / 2, units: [un]});
+    items.sort((a, b) => a.key - b.key);
+    row.splice(0, row.length, ...items.flatMap(it => it.units));
+    pack(row);
+  };
+  let noFlip = false;
+  const flipRow = row => { // a couple sits with each partner on the side of their own parents
+    if (noFlip) return;
+    for (const un of row) {
+      if (un.members.length < 2 || un.locked) continue;
+      let keep = 0, flip = 0;
+      un.members.forEach((m, i) => {
+        const pu = R.parentU.get(m), a = pu && attach(pu); if (a == null) return;
+        const o = i * (CW + PGAP) + CW / 2;
+        keep += Math.abs(un.x + o - a); flip += Math.abs(un.x + un.w - o - a);
+      });
+      if (flip < keep - 1) { un.members.reverse(); reindex(un); }
+    }
+  };
+  // Sweeping one row at a time can get stuck (each couple turned towards its own parents, blocking a better
+  // arrangement), so try a few starting points and keep the one where the fewest lines cross.
+  const crossings = () => {
+    let n = 0;
+    for (let g = 1; g <= G; g++) {
+      const es = [];
+      for (const un of rows[g]) for (const m of un.members) { const pu = R.parentU.get(m), a = pu && attach(pu); if (a != null) es.push([a, cx(m)]); }
+      for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) if ((es[i][0] - es[j][0]) * (es[i][1] - es[j][1]) < -0.5) n++;
+    }
+    return n;
+  };
+  const snap = () => ({rows: rows.map(r => r.slice()), members: units.map(u => u.members.slice())});
+  const restore = sn => { sn.rows.forEach((r, g) => rows[g].splice(0, rows[g].length, ...r)); units.forEach((u, i) => { u.members = sn.members[i].slice(); reindex(u); }); rows.forEach(pack); };
+  const start = snap();
+  let best = null;
+  for (const v of [{}, {noFlip: true}, {rev: true}, {rev: true, noFlip: true}, {turn: true}, {turn: true, noFlip: true}]) {
+    restore(start);
+    if (v.rev) rows.forEach(r => { r.reverse(); pack(r); });
+    if (v.turn) units.forEach(u => { if (u.members.length > 1) { u.members.reverse(); reindex(u); } });
+    noFlip = !!v.noFlip;
+    for (let it = 0; it < 6; it++) {
+      for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
+      for (let g = G - 1; g >= 0; g--) sortRow(rows[g], keyUp);
+    }
+    for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
+    const c = crossings();
+    if (!best || c < best.c) best = {c, sn: snap()};
+    if (!c) break;
+  }
+  restore(best.sn);
+
+  // 3. slide units sideways: minimise the squared distance between each child and its parents' line
+  const target = un => {
+    let sw = 0, sx = 0; const done = new Set();
+    un.members.forEach(m => {
+      const pu = R.parentU.get(m), a = pu && attach(pu);
+      if (a != null) { sx += a - off(m); sw += 1; }
+      for (const u of unionsOf(m)) {
+        if (done.has(u) || !u.children.length) continue; done.add(u);
+        const ps = u.partners.filter(x => unitOf.has(x) && unitOf.get(x).un === un);
+        const mid = ps.reduce((s, x) => s + off(x), 0) / ps.length;
+        const kids = u.children.filter(c => unitOf.has(c));
+        if (!kids.length) continue;
+        const mean = kids.reduce((s, c) => s + cx(c), 0) / kids.length;
+        sx += (mean - mid) * kids.length; sw += kids.length;
+      }
+    });
+    return sw ? {t: sx / sw, w: sw} : {t: un.x, w: 0.02};
+  };
+  const place = row => { // isotonic regression with minimum gaps (pool adjacent violators)
+    if (!row.length) return;
+    const gaps = gapAfter(row), offs = [0];
+    for (let i = 1; i < row.length; i++) offs[i] = offs[i - 1] + row[i - 1].w + gaps[i - 1];
+    const blocks = [];
+    row.forEach((un, i) => {
+      const {t, w} = target(un);
+      blocks.push({v: t - offs[i], w, n: 1});
+      while (blocks.length > 1 && blocks.at(-2).v > blocks.at(-1).v) {
+        const b = blocks.pop(), a = blocks.at(-1);
+        a.v = (a.v * a.w + b.v * b.w) / (a.w + b.w); a.w += b.w; a.n += b.n;
+      }
+    });
+    let i = 0;
+    for (const b of blocks) for (let k = 0; k < b.n; k++, i++) row[i].x = b.v + offs[i];
+  };
+  for (let it = 0; it < 60; it++) {
+    for (let g = 0; g <= G; g++) place(rows[g]);
+    for (let g = G; g >= 0; g--) place(rows[g]);
+  }
+
+  const out = new Map();
+  for (const un of units) un.members.forEach((m, i) => {
+    out.set(m, {x: un.x + i * (CW + PGAP) + CW / 2, y: un.g * GENH});
+    if (i) { const prev = un.members[i - 1]; for (const u of unionsOf(m)) if (u.partners.includes(prev)) adjacent.add(u.id); }
+  });
+  return out;
+}
+// Order people of one partnership cluster: the person with most partners in the middle, partners alternating
+// left and right in the order the partnerships began (a couple of two: the man on the left, as is customary);
+// partners of partners further out.
+function orderCluster(cl, partnersFn) {
+  if (cl.length === 1) return cl;
+  const deg = id => partnersFn(id).length;
+  const hub = cl.slice().sort((a, b) => deg(b) - deg(a) || (person(a).sex === 'm' ? -1 : 0) - (person(b).sex === 'm' ? -1 : 0))[0];
+  const Lf = [], Rt = [], placed = new Set([hub]), q = [[hub, 0]]; let t = 0;
+  while (q.length) {
+    const [id, side] = q.shift();
+    for (const x of partnersFn(id)) if (!placed.has(x)) { placed.add(x); const s = side || (t++ % 2 ? 1 : -1); (s > 0 ? Rt : Lf).push(x); q.push([x, s]); }
+  }
+  const order = [...Lf.reverse(), hub, ...Rt];
+  if (order.length === 2 && person(order[0]).sex === 'f' && person(order[1]).sex === 'm') order.reverse();
+  return order;
+}
+
+// ---------- drawing ----------
+const svg = $('#cv'), world = $('#world'), gEdges = $('#edges'), gHl = $('#hl'), gNodes = $('#nodes'), gHandles = $('#handles');
+const NS = 'http://www.w3.org/2000/svg';
+let shown = new Map();     // positions currently on screen (they tween towards L.pos)
+const nodeEls = new Map();
+let anim = null;
+
+// anchor: keep this person where it is on the screen while the tree is re-laid out around it
+function relayout({anchor = sel, spawn = null} = {}) {
+  rebuildRel();
+  const old = shown;
+  L = computeLayout();
+  const anc = [anchor, ...S.persons.map(p => p.id)].find(id => id && old.has(id) && L.pos.has(id));
+  if (anc) {
+    const dx = old.get(anc).x - L.pos.get(anc).x, dy = old.get(anc).y - L.pos.get(anc).y;
+    for (const v of L.pos.values()) { v.x += dx; v.y += dy; }
+  }
+  const from = new Map();
+  for (const [id, v] of L.pos) from.set(id, old.get(id) || (spawn?.from && old.get(spawn.from)) || v);
+  buildNodes();
+  renderSide(); renderInspector(); renderEmpty();
+  if (!anc && S.persons.length) { shown = new Map([...L.pos].map(([k, v]) => [k, {...v}])); drawFrame(); fit(true); return; }
+  tween(from, L.pos);
+}
+function tween(from, to) {
+  const t0 = performance.now(), D = 320;
+  cancelAnimationFrame(anim);
+  const step = now => {
+    const t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 3);
+    shown = new Map();
+    for (const [id, b] of to) { const a = from.get(id) || b; shown.set(id, {x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e}); }
+    drawFrame();
+    if (t < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+
+function buildNodes() {
+  for (const [id, el] of nodeEls) if (!person(id)) { el.remove(); nodeEls.delete(id); }
+  for (const p of S.persons) {
+    let el = nodeEls.get(p.id);
+    if (!el) { el = document.createElementNS(NS, 'g'); el.classList.add('person'); el.dataset.id = p.id; gNodes.appendChild(el); nodeEls.set(p.id, el); }
+    fillNode(el, p);
+  }
+  styleNodes();
+}
+function fillNode(el, p) { el.innerHTML = nodeInner(p); }
+function nodeInner(p) { // the card of one person, in its own coordinates (0,0 is the top-left corner)
+  const tw = CW - 24, sur = p.surname || '', g = p.given || (sur ? '' : 'Unnamed');
+  const t2 = sur + (p.birthSurname && p.birthSurname !== sur ? ` (${p.birthSurname})` : '');
+  const yrs = years(p);
+  const lines = [g ? `<text class="t1${!p.given && !sur ? ' none' : ''}" x="16" y="${t2 ? 22 : 30}">${esc(fitText(g, `500 13px ${FONT}`, tw))}</text>` : '',
+    t2 ? `<text class="t2" x="16" y="${g ? 39 : 30}">${esc(fitText(t2, `700 13px ${FONT}`, tw))}</text>` : '',
+    yrs ? `<text class="t3" x="16" y="${g && t2 ? 56 : 48}">${esc(yrs)}</text>` : ''];
+  return `<rect class="card" width="${CW}" height="${CH}" rx="9"/><rect class="bar ${p.sex}" width="6" height="${CH}" clip-path="url(#cardclip)"/>` + lines.join('');
+}
+function lineageSet() {
+  if (!sel || !S.opts.lineage || !person(sel)) return null;
+  const a = ancestors(sel), d = descendants(sel);
+  return {a, d, all: new Set([sel, ...a, ...d, ...partnersOf(sel)])};
+}
+function styleNodes() {
+  const ls = lineageSet();
+  svg.classList.toggle('lineage', !!ls);
+  for (const [id, el] of nodeEls) {
+    el.classList.toggle('sel', id === sel);
+    el.classList.toggle('dim', !!ls && !ls.all.has(id));
+  }
+}
+
+// Lines of one family: the couple's line, a stem down from it, a bus across, and a drop to each child.
+function unionGeoms(pos, unions = S.unions, adjacent = L.adjacent) {
+  const out = new Map(), rows = new Map();
+  for (const u of unions) {
+    const ps = u.partners.map(id => pos.get(id)).filter(Boolean);
+    if (!ps.length) continue;
+    let couple = '', ax, ay, bottom = Math.max(...ps.map(p => p.y)) + CH / 2;
+    if (ps.length === 2) {
+      const [a, b] = ps[0].x <= ps[1].x ? ps : [ps[1], ps[0]];
+      if (Math.abs(a.y - b.y) > 1) { couple = `M${a.x},${a.y}L${b.x},${b.y}`; ax = (a.x + b.x) / 2; ay = (a.y + b.y) / 2; }
+      else if (adjacent.has(u.id)) { couple = `M${a.x + CW / 2},${a.y}H${b.x - CW / 2}`; ax = (a.x + b.x) / 2; ay = a.y; }
+      else { const y = a.y + CH / 2; couple = `M${a.x},${y}V${y + 10}H${b.x}V${y}`; ax = (a.x + b.x) / 2; ay = y + 10; }
+    } else { ax = ps[0].x; ay = ps[0].y + CH / 2; }
+    const kids = u.children.map(c => [c, pos.get(c)]).filter(k => k[1]);
+    const g = {u, couple, ax, ay, bottom, kids, lane: 0};
+    out.set(u.id, g);
+    if (kids.length) {
+      g.x0 = Math.min(ax, ...kids.map(k => k[1].x)); g.x1 = Math.max(ax, ...kids.map(k => k[1].x));
+      const key = Math.round(bottom); if (!rows.has(key)) rows.set(key, []); rows.get(key).push(g);
+    }
+  }
+  // families whose buses would overlap on one row get separate lanes
+  for (const list of rows.values()) {
+    list.sort((a, b) => a.x0 - b.x0);
+    const ends = [];
+    for (const g of list) {
+      let lane = ends.findIndex(e => e < g.x0 - 8);
+      if (lane < 0) { lane = ends.length; ends.push(0); }
+      ends[lane] = g.x1; g.lane = Math.min(lane, 9);
+    }
+  }
+  return out;
+}
+function kidPath(g, kids) {
+  if (!kids.length) return '';
+  const busY = g.bottom + 20 + g.lane * 8;
+  const xs = kids.map(k => k[1].x);
+  const x0 = Math.min(g.ax, ...xs), x1 = Math.max(g.ax, ...xs);
+  let d = `M${g.ax},${g.ay}V${busY}`;
+  if (x1 - x0 > 0.5) d += `M${x0},${busY}H${x1}`;
+  for (const [, c] of kids) d += `M${c.x},${busY}V${c.y - CH / 2}`;
+  return d;
+}
+function edgesHTML(geoms) {
+  let html = '';
+  for (const g of geoms.values()) {
+    const cls = g.u.kind === 'divorced' || g.u.kind === 'separated' ? 'div' : g.u.kind === 'partners' ? 'prt' : '';
+    if (g.couple) html += `<path class="${cls}" d="${g.couple}"/>`;
+    const kp = kidPath(g, g.kids); if (kp) html += `<path d="${kp}"/>`;
+  }
+  return html;
+}
+function drawFrame() {
+  for (const [id, el] of nodeEls) { const v = shown.get(id); if (v) el.setAttribute('transform', `translate(${v.x - CW / 2},${v.y - CH / 2})`); }
+  const geoms = unionGeoms(shown);
+  gEdges.innerHTML = edgesHTML(geoms);
+  // the selected person's line of descent, up and down
+  const ls = lineageSet();
+  let hl = '';
+  if (ls) for (const g of geoms.values()) {
+    const ps = g.u.partners;
+    const up = ps.some(p => ls.a.has(p)) ? g.kids.filter(([c]) => c === sel || ls.a.has(c)) : [];
+    const down = ps.some(p => p === sel || ls.d.has(p)) ? g.kids.filter(([c]) => ls.d.has(c)) : [];
+    const kids = [...up, ...down];
+    if (!kids.length) continue;
+    if (g.couple && ps.every(p => ls.all.has(p))) hl += `<path d="${g.couple}"/>`;
+    hl += `<path d="${kidPath(g, kids)}"/>`;
+  }
+  gHl.innerHTML = hl;
+  drawHandles();
+}
+// + buttons around the selected person: parent above, partner to the right, child below
+function drawHandles() {
+  const v = sel && shown.get(sel);
+  if (!v) { gHandles.innerHTML = ''; return; }
+  const plus = (x, y, act, title) => `<g class="hbtn" data-act="${act}" transform="translate(${x},${y})"><title>${title}</title><circle r="11"/><path d="M-5 0H5M0-5V5"/></g>`;
+  let h = '';
+  if (parentsOf(sel).length < 2) h += plus(v.x, v.y - CH / 2 - 18, 'parent', 'Add a parent');
+  h += plus(v.x + CW / 2, v.y - CH / 2, 'partner', 'Add a partner'); // on the corner: the gap beside the card holds the couple's line
+  h += plus(v.x, v.y + CH / 2 + 18, 'child', 'Add a child');
+  gHandles.innerHTML = h;
+}
+
+// ---------- view ----------
+function applyView() {
+  const v = S.view;
+  world.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
+  let step = 24 * v.k; while (step < 12) step *= 2;
+  svg.style.backgroundSize = `${step}px ${step}px`;
+  svg.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zpct').textContent = Math.round(v.k * 100) + '%';
+}
+const isMobile = () => innerWidth <= 720;
+const toWorld = (cx, cy) => ({x: (cx - S.view.x) / S.view.k, y: (cy - S.view.y) / S.view.k});
+function zoomAt(cx, cy, f) {
+  const v = S.view, k = Math.min(3, Math.max(0.06, v.k * f));
+  v.x = cx - (cx - v.x) * k / v.k; v.y = cy - (cy - v.y) * k / v.k; v.k = k;
+  applyView(); saveSoon();
+}
+let vAnim;
+function animateView(to) {
+  const from = {...S.view}, t0 = performance.now(), D = 380;
+  cancelAnimationFrame(vAnim);
+  const step = now => {
+    const t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 3);
+    // interpolate the scale geometrically so zooming feels even
+    const k = from.k * Math.pow(to.k / from.k, e);
+    const wx = (innerWidth / 2 - from.x) / from.k + (((innerWidth / 2 - to.x) / to.k) - (innerWidth / 2 - from.x) / from.k) * e;
+    const wy = (innerHeight / 2 - from.y) / from.k + (((innerHeight / 2 - to.y) / to.k) - (innerHeight / 2 - from.y) / from.k) * e;
+    S.view = {k, x: innerWidth / 2 - wx * k, y: innerHeight / 2 - wy * k};
+    applyView();
+    if (t < 1) vAnim = requestAnimationFrame(step); else saveSoon();
+  };
+  vAnim = requestAnimationFrame(step);
+}
+function freeArea() { // the part of the screen not covered by panels
+  const W = innerWidth, H = innerHeight;
+  if (isMobile()) return {l: 12, t: 70, r: W - 12, b: sel ? H * 0.38 : H - 12};
+  return {l: $('#side').getBoundingClientRect().right + 16, t: 70, r: W - (sel ? 360 : 70), b: H - 60};
+}
+function fit(instant) {
+  if (!L.pos.size) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const v of L.pos.values()) { x0 = Math.min(x0, v.x - CW / 2); x1 = Math.max(x1, v.x + CW / 2); y0 = Math.min(y0, v.y - CH / 2); y1 = Math.max(y1, v.y + CH / 2); }
+  const a = freeArea(), pad = 30;
+  const k = Math.max(0.06, Math.min(1.2, (a.r - a.l) / (x1 - x0 + pad * 2), (a.b - a.t) / (y1 - y0 + pad * 2)));
+  const to = {k, x: (a.l + a.r) / 2 - (x0 + x1) / 2 * k, y: (a.t + a.b) / 2 - (y0 + y1) / 2 * k};
+  if (instant) { S.view = to; applyView(); saveSoon(); } else animateView(to);
+}
+function centerOn(id, minK) {
+  const v = L.pos.get(id); if (!v) return;
+  const a = freeArea(), k = Math.max(S.view.k, minK || 0);
+  const sx = v.x * S.view.k + S.view.x, sy = v.y * S.view.k + S.view.y;
+  if (k === S.view.k && sx > a.l + CW && sx < a.r - CW && sy > a.t + CH && sy < a.b - CH) return; // already in view
+  animateView({k, x: (a.l + a.r) / 2 - v.x * k, y: (a.t + a.b) / 2 - v.y * k});
+}
+
+// ---------- editing actions ----------
+function select(id, {center = false} = {}) {
+  sel = id && person(id) ? id : null;
+  document.body.classList.remove('sheet-side');
+  styleNodes(); drawFrame(); renderInspector(); renderSide();
+  if (sel && center) centerOn(sel, 0.7);
+}
+const opposite = sex => sex === 'm' ? 'f' : sex === 'f' ? 'm' : 'u';
+function newPerson(o) { const p = blankPerson(o); S.persons.push(p); return p; }
+const acts = {
+  addParent(cid, sex) {
+    let np;
+    mutate(() => {
+      const c = person(cid), pu = R.parentU.get(cid);
+      if (pu && pu.partners.length >= 2) return;
+      np = newPerson({sex, surname: sex === 'm' || !pu ? c.surname : ''});
+      if (pu) pu.partners.push(np.id);
+      else S.unions.push({id: uid(), partners: [np.id], kind: 'married', since: '', until: '', children: [cid]});
+    }, {anchor: cid, spawn: {from: cid}});
+    if (np) focusNew(np.id);
+  },
+  addPartner(pid) {
+    let np;
+    mutate(() => {
+      const p = person(pid);
+      np = newPerson({sex: opposite(p.sex)});
+      const solo = unionsOf(pid).find(u => u.partners.length === 1); // children with an unknown other parent: this is them
+      if (solo) solo.partners.push(np.id);
+      else S.unions.push({id: uid(), partners: [pid, np.id], kind: 'married', since: '', until: '', children: []});
+    }, {anchor: pid, spawn: {from: pid}});
+    focusNew(np.id);
+  },
+  addChild(pid, unionId, sex = 'u') {
+    let np;
+    mutate(() => {
+      let u = unionId ? S.unions.find(x => x.id === unionId) : null;
+      if (!u) { u = {id: uid(), partners: [pid], kind: 'married', since: '', until: '', children: []}; S.unions.push(u); }
+      const dad = u.partners.map(person).find(x => x.sex === 'm');
+      np = newPerson({sex, surname: (dad || person(pid)).surname});
+      u.children.push(np.id);
+    }, {anchor: pid, spawn: {from: pid}});
+    focusNew(np.id);
+  },
+  addSibling(pid) {
+    const pu = R.parentU.get(pid); if (!pu) return;
+    let np;
+    mutate(() => { np = newPerson({surname: person(pid).surname}); pu.children.push(np.id); }, {anchor: pid, spawn: {from: pid}});
+    focusNew(np.id);
+  },
+  addLoose() {
+    let np;
+    mutate(() => { np = newPerson(); }, {anchor: sel});
+    focusNew(np.id, true);
+  },
+  linkParent(cid, oid) {
+    mutate(() => {
+      const pu = R.parentU.get(cid);
+      if (pu) { if (pu.partners.length < 2) pu.partners.push(oid); return; }
+      // a parent who already has a family with just themselves in it takes the child into it
+      const solo = unionsOf(oid).find(u => u.partners.length === 1);
+      if (solo) solo.children.push(cid);
+      else S.unions.push({id: uid(), partners: [oid], kind: 'married', since: '', until: '', children: [cid]});
+    });
+  },
+  linkPartner(pid, oid) {
+    mutate(() => {
+      const solo = unionsOf(pid).find(u => u.partners.length === 1);
+      if (solo) solo.partners.push(oid);
+      else S.unions.push({id: uid(), partners: [pid, oid], kind: 'married', since: '', until: '', children: []});
+    });
+  },
+  linkChild(uidOrNull, pid, cid) {
+    mutate(() => {
+      let u = uidOrNull && S.unions.find(x => x.id === uidOrNull);
+      if (!u) { u = {id: uid(), partners: [pid], kind: 'married', since: '', until: '', children: []}; S.unions.push(u); }
+      u.children.push(cid);
+    });
+  },
+  removeParent(cid, parentId) { // the person stays; only the relation goes
+    mutate(() => {
+      const pu = R.parentU.get(cid); if (!pu) return;
+      if (pu.partners.length === 2 && pu.children.length > 1) { // other children keep both parents: move this child to a family of the remaining parent
+        pu.children = pu.children.filter(c => c !== cid);
+        const rest = pu.partners.find(x => x !== parentId);
+        const solo = unionsOf(rest).find(u => u.partners.length === 1);
+        if (solo) solo.children.push(cid); else S.unions.push({id: uid(), partners: [rest], kind: 'married', since: '', until: '', children: [cid]});
+      } else if (pu.partners.length === 2) { pu.children = []; const rest = pu.partners.find(x => x !== parentId); S.unions.push({id: uid(), partners: [rest], kind: 'married', since: '', until: '', children: [cid]}); }
+      else pu.children = pu.children.filter(c => c !== cid);
+      cleanUnions();
+    });
+  },
+  removeChild(unionId, cid) { mutate(() => { const u = S.unions.find(x => x.id === unionId); if (u) u.children = u.children.filter(c => c !== cid); cleanUnions(); }); },
+  removeUnion(unionId) { mutate(() => { S.unions = S.unions.filter(u => u.id !== unionId); }); },
+  removePartnerFromUnion(unionId, pid) { // keep the children with the remaining partner
+    mutate(() => { const u = S.unions.find(x => x.id === unionId); if (u) u.partners = u.partners.filter(x => x !== pid); cleanUnions(); });
+  },
+  deletePerson(id) {
+    const p = person(id); if (!p) return;
+    const nb = [...parentsOf(id), ...partnersOf(id), ...childrenOf(id)][0];
+    mutate(() => {
+      S.persons = S.persons.filter(x => x.id !== id);
+      for (const u of S.unions) { u.partners = u.partners.filter(x => x !== id); u.children = u.children.filter(x => x !== id); }
+      cleanUnions();
+      sel = nb || null;
+    }, {anchor: nb});
+    toast(`Deleted ${fullName(p)} — ⌘Z to undo`);
+  },
+};
+function cleanUnions() { S.unions = S.unions.filter(u => u.partners.length && (u.children.length || u.partners.length === 2)); }
+function focusNew(id, center) {
+  sel = id; styleNodes(); drawFrame(); renderInspector(); renderSide();
+  if (center) setTimeout(() => centerOn(id), 30); else setTimeout(() => centerOn(id), 340);
+  setTimeout(() => { const f = $('#insp [data-f="given"]'); if (f && !isMobile()) f.focus(); }, 0);
+}
+
+// the + buttons on the canvas
+function handleAct(act, sx, sy) {
+  const p = person(sel); if (!p) return;
+  if (act === 'partner') return acts.addPartner(p.id);
+  if (act === 'parent') {
+    const have = parentsOf(p.id).map(person);
+    const items = [];
+    if (!have.some(x => x.sex === 'm')) items.push({label: '<span class="dot m"></span> Father', fn: () => acts.addParent(p.id, 'm')});
+    if (!have.some(x => x.sex === 'f')) items.push({label: '<span class="dot f"></span> Mother', fn: () => acts.addParent(p.id, 'f')});
+    if (!items.length) items.push({label: '<span class="dot"></span> Parent', fn: () => acts.addParent(p.id, 'u')});
+    items.push('sep', {label: 'Link someone already in the tree…', fn: () => pickParent(p.id, sx, sy)});
+    return menu(sx, sy, items);
+  }
+  if (act === 'child') {
+    const us = unionsOf(p.id);
+    const items = [];
+    if (us.length <= 1) {
+      const u = us[0];
+      items.push({label: '<span class="dot m"></span> Son', fn: () => acts.addChild(p.id, u?.id, 'm')}, {label: '<span class="dot f"></span> Daughter', fn: () => acts.addChild(p.id, u?.id, 'f')});
+    } else {
+      items.push({title: 'Child with…'});
+      for (const u of us) {
+        const o = u.partners.find(x => x !== p.id);
+        items.push({label: `<span class="dot ${o ? person(o).sex : ''}"></span> ${esc(o ? fullName(person(o)) : 'unknown partner')}`, fn: () => acts.addChild(p.id, u.id, 'u')});
+      }
+    }
+    items.push('sep', {label: 'Link someone already in the tree…', fn: () => pickChild(p.id, us.length === 1 ? us[0].id : null, sx, sy)});
+    return menu(sx, sy, items);
+  }
+}
+
+// ---------- pickers ----------
+const pop = $('#pop');
+function placePop(x, y) {
+  pop.hidden = false;
+  const r = pop.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  pop.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+}
+function menu(x, y, items) {
+  pop.innerHTML = '';
+  for (const it of items) {
+    if (it === 'sep') { pop.insertAdjacentHTML('beforeend', '<div class="sep"></div>'); continue; }
+    if (it.title) { pop.insertAdjacentHTML('beforeend', `<div class="ttl">${esc(it.title)}</div>`); continue; }
+    if (it.note) { pop.insertAdjacentHTML('beforeend', `<div class="menunote">${it.note}</div>`); continue; }
+    const b = document.createElement('button'); b.innerHTML = it.label; if (it.danger) b.className = 'danger';
+    b.onclick = () => { pop.hidden = true; it.fn(); };
+    pop.appendChild(b);
+  }
+  pop.style.left = pop.style.top = '0px';
+  placePop(x, y);
+}
+function pickPerson(x, y, title, candidates, onPick) {
+  if (!candidates.length) return toast('Nobody in the tree fits here');
+  pop.innerHTML = `<div class="ttl">${esc(title)}</div><input type="search" placeholder="Search…" autocomplete="off"><ul></ul>`;
+  const inp = pop.querySelector('input'), ul = pop.querySelector('ul');
+  let hits = [], cur = 0;
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase();
+    hits = candidates.filter(p => !q || (fullName(p) + ' ' + p.birthSurname).toLowerCase().includes(q)).slice(0, 60);
+    cur = Math.min(cur, Math.max(0, hits.length - 1));
+    ul.innerHTML = hits.map((p, i) => `<li data-i="${i}" class="${i === cur ? 'on' : ''}"><span class="dot ${p.sex}"></span>${esc(fullName(p))}<span class="yr">${esc(years(p))}</span></li>`).join('') || '<li class="muted">No match</li>';
+  };
+  inp.oninput = () => { cur = 0; draw(); };
+  inp.onkeydown = e => {
+    if (e.key === 'ArrowDown') { cur = Math.min(hits.length - 1, cur + 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { cur = Math.max(0, cur - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && hits[cur]) { pop.hidden = true; onPick(hits[cur].id); }
+    else if (e.key === 'Escape') pop.hidden = true;
+  };
+  ul.onclick = e => { const li = e.target.closest('li[data-i]'); if (li) { pop.hidden = true; onPick(hits[+li.dataset.i].id); } };
+  draw();
+  pop.style.left = pop.style.top = '0px';
+  placePop(x, y);
+  if (!isMobile()) inp.focus();
+}
+const byName = (a, b) => (a.surname || '').localeCompare(b.surname || '') || (a.given || '').localeCompare(b.given || '');
+function pickParent(cid, x, y) {
+  const desc = descendants(cid), cur = parentsOf(cid);
+  const c = S.persons.filter(p => p.id !== cid && !desc.has(p.id) && !cur.includes(p.id)).sort(byName);
+  pickPerson(x, y, 'Parent of ' + fullName(person(cid)), c, oid => acts.linkParent(cid, oid));
+}
+function pickPartner(pid, x, y) {
+  const cur = partnersOf(pid);
+  const c = S.persons.filter(p => p.id !== pid && !cur.includes(p.id)).sort(byName);
+  pickPerson(x, y, 'Partner of ' + fullName(person(pid)), c, oid => acts.linkPartner(pid, oid));
+}
+function pickChild(pid, unionId, x, y) {
+  const u = unionId && S.unions.find(z => z.id === unionId);
+  const anc = new Set(); (u ? u.partners : [pid]).forEach(p => { anc.add(p); ancestors(p).forEach(a => anc.add(a)); });
+  const c = S.persons.filter(p => !anc.has(p.id) && !R.parentU.has(p.id) && !(u ? u.partners : [pid]).some(q => partnersOf(q).includes(p.id))).sort(byName);
+  pickPerson(x, y, 'Child of ' + fullName(person(pid)), c, cid => acts.linkChild(unionId, pid, cid));
+}
+
+// ---------- side list ----------
+const plist = $('#plist');
+function renderSide() {
+  const q = $('#search').value.trim().toLowerCase();
+  const ps = S.persons.slice().sort(byName).filter(p => !q || (fullName(p) + ' ' + p.birthSurname + ' ' + p.birth.place).toLowerCase().includes(q));
+  plist.innerHTML = ps.map(p => `<li data-id="${p.id}" class="${p.id === sel ? 'on' : ''}"><span class="dot ${p.sex}"></span><span class="nm">${esc(p.surname ? `${p.surname}${p.given ? ', ' + p.given : ''}` : fullName(p))}</span><span class="yr">${esc(years(p))}</span></li>`).join('')
+    || `<li class="none-msg">${S.persons.length ? 'No match' : 'Nobody yet'}</li>`;
+  for (const [id, el] of nodeEls) el.classList.toggle('hit', !!q && ps.some(p => p.id === id));
+  const gens = L.gen.size ? Math.max(...L.gen.values()) + 1 : 0;
+  $('#stats').textContent = S.persons.length ? `${S.persons.length} ${S.persons.length === 1 ? 'person' : 'people'} · ${gens} generation${gens === 1 ? '' : 's'} · ${S.unions.filter(u => u.partners.length === 2).length} couples` : '';
+  $('#optLineage').checked = !!S.opts.lineage;
+}
+plist.onclick = e => { const li = e.target.closest('li[data-id]'); if (li) select(li.dataset.id, {center: true}); };
+$('#search').oninput = renderSide;
+$('#search').onkeydown = e => { if (e.key === 'Enter') { const li = plist.querySelector('li[data-id]'); if (li) select(li.dataset.id, {center: true}); } };
+$('#optLineage').onchange = e => { S.opts.lineage = e.target.checked; save(); styleNodes(); drawFrame(); };
+function drawCollapse() {
+  const folded = $('#side').classList.contains('collapsed'), tip = folded ? 'Show the list of people' : 'Collapse the panel';
+  $('#collapse').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${folded ? 'M6.5 3.5 12 9l-5.5 5.5' : 'M3.5 6.5 9 12l5.5-5.5'}"/></svg>`;
+  $('#collapse').title = tip; $('#collapse').setAttribute('aria-label', tip);
+}
+$('#collapse').onclick = () => { $('#side').classList.toggle('collapsed'); drawCollapse(); };
+drawCollapse();
+function renderEmpty() { $('#empty').hidden = S.persons.length > 0; }
+
+// ---------- inspector ----------
+const insp = $('#insp');
+function relRow(id, extra = '', removeAct = '') {
+  const p = person(id);
+  return `<li><span class="dot ${p.sex}"></span><a data-go="${id}">${esc(fullName(p))}</a><span class="yr">${esc(years(p))}</span>${extra}<span class="sp"></span>${removeAct}</li>`;
+}
+function renderInspector() {
+  const p = sel && person(sel);
+  insp.hidden = !p;
+  if (!p) return;
+  const keepScroll = insp.dataset.for === p.id ? insp.scrollTop : 0;
+  const pu = R.parentU.get(p.id), parents = pu ? pu.partners : [];
+  const sibs = siblingsOf(p.id), us = unionsOf(p.id);
+  const fld = (f, ph, v) => `<input type="text" data-f="${f}" placeholder="${ph}" value="${esc(v)}" autocomplete="off">`;
+  const seg = ['m', 'f', 'u'].map(s => `<button data-sex="${s}" class="${p.sex === s ? 'on' : ''}">${{m: 'Male', f: 'Female', u: 'Unknown'}[s]}</button>`).join('');
+  const parentBtns = parents.length < 2 ? `<div class="btns">${!parents.some(x => person(x).sex === 'm') ? '<button class="add" data-a="addFather">+ Father</button>' : ''}${!parents.some(x => person(x).sex === 'f') ? '<button class="add" data-a="addMother">+ Mother</button>' : ''}${parents.length && parents.every(x => person(x).sex !== 'u') && parents.length < 2 ? '' : ''}<button class="add plain" data-a="linkParent">Link existing…</button></div>` : '';
+  const kinds = {married: 'Married', partners: 'Partners', divorced: 'Divorced', separated: 'Separated'};
+  const unionHtml = us.map(u => {
+    const o = u.partners.find(x => x !== p.id);
+    const head = o ? `<span class="dot ${person(o).sex}"></span><a data-go="${o}">${esc(fullName(person(o)))}</a><span class="yr">${esc(years(person(o)))}</span><button class="x" title="Remove this partner from the family" data-a="dropPartner" data-u="${u.id}" data-p="${o}">×</button>`
+      : `<span class="dot"></span><span class="unk">Other parent unknown</span><button class="add plain" data-a="fillPartner" data-u="${u.id}">+ Add</button><button class="add plain" data-a="linkPartner">Link…</button>`;
+    const kidsHtml = u.children.slice().sort(byBirth).map(c => relRow(c, '', `<button class="x" title="Not their child" data-a="dropChild" data-u="${u.id}" data-c="${c}">×</button>`)).join('');
+    return `<div class="union">
+      <div class="uh">${head}</div>
+      ${o ? `<div class="row"><select data-uf="kind" data-u="${u.id}">${Object.entries(kinds).map(([k, l]) => `<option value="${k}"${u.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div><div class="row caps"><span>Since</span><span>Until</span></div><div class="row" style="margin-top:2px"><input type="text" data-uf="since" data-u="${u.id}" placeholder="Since" value="${esc(u.since)}"><input type="text" data-uf="until" data-u="${u.id}" placeholder="Until" value="${esc(u.until)}"></div>` : ''}
+      ${u.children.length ? `<ul class="rel kids">${kidsHtml}</ul>` : ''}
+      <div class="btns"><button class="add" data-a="childM" data-u="${u.id}">+ Son</button><button class="add" data-a="childF" data-u="${u.id}">+ Daughter</button><button class="add plain" data-a="linkChild" data-u="${u.id}">Link child…</button>${o && !u.children.length ? `<button class="add plain" data-a="dropUnion" data-u="${u.id}" title="They were never a couple">Remove couple</button>` : ''}</div>
+    </div>`;
+  }).join('');
+  insp.innerHTML = `
+    <div class="ihead"><div class="avatar ${p.sex}">${esc(initials(p).toUpperCase())}</div><div class="tt"><div class="title">${esc(fullName(p))}</div><div class="sub">${esc(years(p) || 'No dates yet')}</div></div><button class="x" data-a="close" title="Close (Esc)">✕</button></div>
+    <div class="lbl">Name</div>
+    <div class="stack">${fld('given', 'Given names', p.given)}<div class="grid2">${fld('surname', 'Surname', p.surname)}${fld('birthSurname', 'Birth surname', p.birthSurname)}</div></div>
+    <div class="lbl">Sex</div><div class="seg">${seg}</div>
+    <div class="lbl">Born</div><div class="grid2">${fld('birth.date', 'Date', p.birth.date)}${fld('birth.place', 'Place', p.birth.place)}</div>
+    <div class="lbl"><label class="chk"><input type="checkbox" data-f="deceased"${p.deceased ? ' checked' : ''}> Deceased</label></div>
+    ${p.deceased ? `<div class="grid2">${fld('death.date', 'Date of death', p.death.date)}${fld('death.place', 'Place', p.death.place)}</div>` : ''}
+    <div class="lbl">Parents</div>
+    ${parents.length ? `<ul class="rel">${parents.map(x => relRow(x, '', `<button class="x" title="Not their parent" data-a="dropParent" data-p="${x}">×</button>`)).join('')}</ul>` : ''}
+    ${parentBtns}
+    ${pu ? `<div class="lbl">Siblings</div>${sibs.length ? `<ul class="rel">${sibs.map(s => relRow(s.id, s.half ? '<span class="tag">half</span>' : '')).join('')}</ul>` : ''}<div class="btns"><button class="add" data-a="addSibling">+ Sibling</button></div>` : ''}
+    <div class="lbl">Partners &amp; children</div>
+    ${unionHtml}
+    <div class="btns"><button class="add" data-a="addPartner">+ Partner</button><button class="add plain" data-a="linkPartner">Link existing…</button>${!us.length ? '<button class="add plain" data-a="childU">+ Child</button>' : ''}</div>
+    <div class="lbl">Notes</div>
+    <textarea data-f="notes" placeholder="Anything worth remembering">${esc(p.notes)}</textarea>
+    <div class="foot"><span class="hint"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move around the tree</span><button class="danger" data-a="delete">Delete</button></div>`;
+  insp.dataset.for = p.id;
+  insp.scrollTop = keepScroll;
+}
+// typing: update the person in place (no undo point per keystroke, one per field visit)
+let undoArmed = false; // the undo point is taken on the first real edit of a field, so just focusing one costs no undo step
+insp.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-uf]')) undoArmed = true; });
+insp.addEventListener('input', e => {
+  const t = e.target, p = person(sel); if (!p) return;
+  if (undoArmed && t.type !== 'checkbox') { pushUndo(); undoArmed = false; }
+  if (t.dataset.f && t.type !== 'checkbox') {
+    const [a, b] = t.dataset.f.split('.');
+    if (b) p[a][b] = t.value; else p[a] = t.value;
+    fillNode(nodeEls.get(p.id), p);
+    insp.querySelector('.title').textContent = fullName(p);
+    insp.querySelector('.sub').textContent = years(p) || 'No dates yet';
+    insp.querySelector('.avatar').textContent = initials(p).toUpperCase();
+    renderSide(); saveSoon();
+  } else if (t.dataset.uf) {
+    const u = S.unions.find(x => x.id === t.dataset.u); if (!u) return;
+    u[t.dataset.uf] = t.value; drawFrame(); saveSoon();
+  }
+});
+insp.addEventListener('change', e => {
+  const t = e.target, p = person(sel);
+  if (p && t.dataset.f === 'deceased') { pushUndo(); p.deceased = t.checked; fillNode(nodeEls.get(p.id), p); save(); renderInspector(); renderSide(); if (t.checked) insp.querySelector('[data-f="death.date"]')?.focus(); }
+  if (t.dataset.uf === 'kind') save();
+});
+insp.addEventListener('click', e => {
+  const p = person(sel); if (!p) return;
+  const go = e.target.closest('[data-go]'); if (go) return select(go.dataset.go, {center: true});
+  const sx = e.target.closest('[data-sex]');
+  if (sx) { pushUndo(); p.sex = sx.dataset.sex; fillNode(nodeEls.get(p.id), p); save(); renderInspector(); renderSide(); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const r = b.getBoundingClientRect(), x = r.left, y = r.bottom + 4;
+  const u = b.dataset.u;
+  switch (b.dataset.a) {
+    case 'close': return select(null);
+    case 'addFather': return acts.addParent(p.id, 'm');
+    case 'addMother': return acts.addParent(p.id, 'f');
+    case 'linkParent': return pickParent(p.id, x, y);
+    case 'dropParent': return acts.removeParent(p.id, b.dataset.p);
+    case 'addSibling': return acts.addSibling(p.id);
+    case 'addPartner': case 'fillPartner': return acts.addPartner(p.id);
+    case 'linkPartner': return pickPartner(p.id, x, y);
+    case 'dropPartner': return acts.removePartnerFromUnion(u, b.dataset.p);
+    case 'dropUnion': return acts.removeUnion(u);
+    case 'childM': return acts.addChild(p.id, u, 'm');
+    case 'childF': return acts.addChild(p.id, u, 'f');
+    case 'childU': return acts.addChild(p.id, null, 'u');
+    case 'linkChild': return pickChild(p.id, u, x, y);
+    case 'dropChild': return acts.removeChild(u, b.dataset.c);
+    case 'delete': return acts.deletePerson(p.id);
+  }
+});
+
+// ---------- canvas input ----------
+const touches = new Map(); let pinch = null, drag = null;
+function startPinch() {
+  const [a, b] = [...touches.values()], c = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+  pinch = {d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: S.view.k, w0: toWorld(c.x, c.y)};
+}
+svg.addEventListener('pointerdown', e => {
+  pop.hidden = true;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  if (e.pointerType === 'touch') { touches.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (touches.size === 2) { startPinch(); drag = null; return; } }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  cancelAnimationFrame(vAnim);
+  const h = e.target.closest('.hbtn'), node = e.target.closest('.person');
+  drag = {sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y, node: node?.dataset.id, act: h?.dataset.act, moved: false};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), k = Math.min(3, Math.max(0.06, pinch.k0 * d / pinch.d0));
+      S.view = {k, x: (a.x + b.x) / 2 - pinch.w0.x * k, y: (a.y + b.y) / 2 - pinch.w0.y * k}; applyView(); saveSoon();
+      return;
+    }
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; svg.classList.add('panning'); }
+  if (drag.moved) { S.view.x = drag.vx + dx; S.view.y = drag.vy + dy; applyView(); }
+});
+function endPointer(e) {
+  if (e.pointerType === 'touch') { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }
+  if (!drag) return;
+  const d = drag; drag = null; svg.classList.remove('panning');
+  if (d.moved) return saveSoon();
+  if (e.type === 'pointercancel') return;
+  if (d.act) handleAct(d.act, e.clientX + 8, e.clientY + 8);
+  else if (d.node) select(d.node);
+  else select(null);
+}
+svg.addEventListener('pointerup', endPointer);
+svg.addEventListener('pointercancel', endPointer);
+svg.addEventListener('dblclick', e => { const n = e.target.closest('.person'); if (n) { select(n.dataset.id); centerOn(n.dataset.id, 1); setTimeout(() => insp.querySelector('[data-f="given"]')?.focus(), 0); } });
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  // Zoom with Command/Ctrl (which is also what a trackpad pinch sends); a plain wheel or two-finger scroll pans.
+  if (e.metaKey || e.ctrlKey) {
+    const notch = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
+    zoomAt(e.clientX, e.clientY, notch ? Math.exp(-Math.sign(e.deltaY) * 0.15) : Math.exp(-e.deltaY * 0.01));
+  } else {
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+    S.view.x -= e.deltaX * unit; S.view.y -= e.deltaY * unit; applyView(); saveSoon();
+  }
+}, {passive: false});
+document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('[data-a^="link"]')) pop.hidden = true; });
+
+// arrow keys walk the tree: up to a parent, down to a child, sideways along the row
+function step(dir) {
+  if (!sel) { if (S.persons.length) select(S.persons[0].id, {center: true}); return; }
+  let to = null;
+  if (dir === 'up') to = parentsOf(sel).slice().sort((a, b) => L.pos.get(a).x - L.pos.get(b).x)[0];
+  else if (dir === 'down') { const cs = childrenOf(sel); to = cs.slice().sort((a, b) => Math.abs(L.pos.get(a).x - L.pos.get(sel).x) - Math.abs(L.pos.get(b).x - L.pos.get(sel).x))[0]; }
+  else {
+    const me = L.pos.get(sel), sgn = dir === 'right' ? 1 : -1;
+    let best = Infinity;
+    for (const [id, v] of L.pos) if (id !== sel && Math.abs(v.y - me.y) < 1 && (v.x - me.x) * sgn > 0 && Math.abs(v.x - me.x) < best) { best = Math.abs(v.x - me.x); to = id; }
+  }
+  if (to) select(to, {center: true});
+}
+window.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
+  if (typing) { if (e.key === 'Escape' || (e.key === 'Enter' && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text')) document.activeElement.blur(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const arrows = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right'};
+  if (e.key === 'Escape') { if (!pop.hidden) pop.hidden = true; else if (document.body.classList.contains('sheet-side')) document.body.classList.remove('sheet-side'); else select(null); }
+  else if (arrows[e.key]) { e.preventDefault(); step(arrows[e.key]); }
+  else if (e.key === '/') { e.preventDefault(); if (isMobile()) document.body.classList.add('sheet-side'); $('#side').classList.remove('collapsed'); $('#search').focus(); }
+  else if (e.key === 'f' || e.key === 'F') fit();
+  else if (e.key === 'Enter' && sel) insp.querySelector('[data-f="given"]')?.focus();
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) acts.deletePerson(sel);
+  else if (e.key === '+' || e.key === '=') zoomAt(innerWidth / 2, innerHeight / 2, 1.2);
+  else if (e.key === '-') zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.2);
+});
+
+// ---------- toolbar ----------
+$('#bUndo').onclick = doUndo;
+$('#bFit').onclick = () => fit();
+$('#bAdd').onclick = () => acts.addLoose();
+$('#eAdd').onclick = () => acts.addLoose();
+$('#eSample').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); confirmReplace(r.left, r.bottom + 8, 'sample'); };
+$('#zIn').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, 1.25);
+$('#zOut').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, 1 / 1.25);
+$('#zpct').onclick = () => zoomAt(innerWidth / 2, innerHeight / 2, 1 / S.view.k);
+$('#bPeople').onclick = () => document.body.classList.add('sheet-side');
+$('#sideclose').onclick = () => document.body.classList.remove('sheet-side');
+
+// ---------- autosave to a file on disk (File System Access API, Chrome and Edge) ----------
+let fileHandle = null, fileOK = false, fileT, writing = false, dirty = false;
+const sync = {state: 'saved', at: 0};
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open('rodokmen', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error); };
+});
+function renderFileBtn() {
+  let name, stat, cls;
+  if (!window.showSaveFilePicker) { name = 'Saved in this browser'; stat = 'Click for export and import'; cls = ''; }
+  else if (!fileHandle) { name = 'No file'; stat = 'Click for file options'; cls = ''; }
+  else if (!fileOK) { name = fileHandle.name; stat = sync.state === 'error' ? 'Could not save — click to reconnect' : 'Click to reconnect'; cls = 'bad'; }
+  else if (sync.state === 'saving') { name = fileHandle.name; stat = 'Saving…'; cls = 'busy'; }
+  else { name = fileHandle.name; stat = sync.at ? 'Saved ' + new Date(sync.at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : 'In sync'; cls = 'ok'; }
+  document.querySelectorAll('.fname').forEach(el => el.textContent = name);
+  document.querySelectorAll('.fstat').forEach(el => el.textContent = stat);
+  document.querySelectorAll('.syncdot').forEach(el => el.className = 'syncdot ' + cls);
+  $('#filerow').title = fileHandle ? (fileOK ? 'Every change is saved to this file. Click for file options.' : 'Click to allow saving to this file again.') : 'File options: autosave to a file, export, import, new tree';
+  document.title = fileHandle ? 'Rodokmen - ' + fileHandle.name : 'Rodokmen';
+}
+async function writeFile() {
+  if (!fileHandle || !fileOK) return;
+  if (writing) { dirty = true; return; }
+  writing = true; sync.state = 'saving'; renderFileBtn();
+  try { const w = await fileHandle.createWritable(); await w.write(JSON.stringify(serialize(), null, 2)); await w.close(); sync.state = 'saved'; sync.at = Date.now(); }
+  catch (e) { fileOK = false; sync.state = 'error'; toast('Saving to file failed: ' + e.message); }
+  writing = false; renderFileBtn();
+  if (dirty) { dirty = false; writeFile(); }
+}
+function fileSoon() { if (fileOK) { sync.state = 'saving'; renderFileBtn(); clearTimeout(fileT); fileT = setTimeout(writeFile, 400); } }
+const isTree = d => d && typeof d === 'object' && Array.isArray(d.persons);
+async function readFileData() { try { const d = JSON.parse(await (await fileHandle.getFile()).text()); return isTree(d) ? d : null; } catch { return null; } }
+function replaceData(d) { // a whole tree from a file: undo can still bring the previous one back
+  pushUndo();
+  S = normalize(d); sel = null; shown = new Map();
+  try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch {}
+  relayout();
+}
+// The newer of (file, browser copy) wins; `preferFile` forces the file's content.
+async function syncFile(preferFile) {
+  const d = await readFileData();
+  if (d && (preferFile || (+d.savedAt || 0) > (S.savedAt || 0))) { replaceData(d); toast(`Loaded ${S.persons.length} people from ${fileHandle.name}`); }
+  else await writeFile();
+}
+async function linkFile(h, preferFile) {
+  fileHandle = h; fileOK = true;
+  await idb('readwrite', st => st.put(h, 'file')).catch(() => {});
+  await syncFile(preferFile); renderFileBtn();
+}
+async function detachFile() { // nothing more is written to the file; it keeps what it has
+  fileHandle = null; fileOK = false; sync.state = 'saved'; clearTimeout(fileT);
+  await idb('readwrite', st => st.delete('file')).catch(() => {});
+  renderFileBtn();
+}
+async function restoreFile() {
+  try {
+    const h = await idb('readonly', st => st.get('file')); if (!h) return;
+    fileHandle = h;
+    if (await h.queryPermission({mode: 'readwrite'}) === 'granted') { fileOK = true; await syncFile(false); }
+  } catch {}
+  renderFileBtn();
+}
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+const slug = () => ((fileHandle?.name || '').replace(/\.[^.]+$/, '') || 'rodokmen').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'rodokmen';
+const fileTypes = [{description: 'Family tree', accept: {'application/json': ['.json']}}];
+const tryFile = fn => async () => { try { await fn(); } catch (err) { if (err.name !== 'AbortError') toast('That did not work: ' + err.message); } };
+// The file row opens this: autosave file, export, import, sample, new tree.
+function fileMenu(btn) {
+  const r = btn.getBoundingClientRect(), x = r.left, y = r.bottom + 10;
+  const items = [];
+  if (!window.showSaveFilePicker) items.push({note: 'Saving to a file as you go needs Chrome or Edge. Elsewhere the tree is kept in this browser; export it to keep a copy.'});
+  else if (!fileHandle) items.push(
+    {label: 'Save to a new file…', fn: tryFile(async () => linkFile(await showSaveFilePicker({suggestedName: slug() + '.json', types: fileTypes}), false))},
+    {label: 'Open an existing file…', fn: tryFile(async () => linkFile((await showOpenFilePicker({types: fileTypes}))[0], true))});
+  else if (!fileOK) items.push(
+    {label: 'Reconnect ' + esc(fileHandle.name), danger: true, fn: tryFile(async () => { if (await fileHandle.requestPermission({mode: 'readwrite'}) === 'granted') { fileOK = true; sync.state = 'saved'; await syncFile(false); renderFileBtn(); } })},
+    {label: 'Stop saving to this file', fn: detachFile});
+  else items.push({label: 'Save now', fn: tryFile(writeFile)}, {label: 'Stop saving to this file', fn: detachFile});
+  items.push('sep',
+    {label: 'Export as JSON', fn: () => download(`${slug()}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(serialize(), null, 2), 'application/json')},
+    {label: 'Export for Gramps (.gramps)', fn: tryFile(exportGramps)},
+    {label: 'Export as image…', fn: () => exportChooser(x, y)},
+    {label: 'Import… (JSON or .gramps)', fn: () => $('#file').click()},
+    'sep',
+    {label: 'Load the sample family…', fn: () => confirmReplace(x, y, 'sample')},
+    {label: 'New tree…', danger: true, fn: () => confirmReplace(x, y, 'new')});
+  menu(x, y, items);
+}
+// Starting over never wipes anything that exists: a linked file is detached first and left exactly as it is.
+function confirmReplace(x, y, what) {
+  if (what === 'new' && !S.persons.length && !fileHandle) return toast('The tree is already empty');
+  const go = what === 'new' ? 'Yes, start a new tree' : 'Yes, load the sample';
+  const msg = fileHandle ? `${what === 'new' ? 'Start a new empty tree' : 'Load the sample family'}? ${esc(fileHandle.name)} keeps the current tree and stops being updated.`
+    : S.persons.length ? `${what === 'new' ? 'Start a new empty tree' : 'Replace the tree with the sample family'}? The current ${S.persons.length} people are discarded — export first if you need them. Undo works until you reload.` : null;
+  const run = async () => {
+    const old = fileHandle;
+    if (old) await detachFile();
+    if (what === 'sample') loadSample();
+    else { sel = null; mutate(() => { S.persons = []; S.unions = []; }); shown = new Map(); relayout(); }
+    if (old) toast(`${what === 'new' ? 'New tree' : 'Sample family'} — ${old.name} was left as it is`);
+  };
+  if (!msg) return run();
+  menu(x, y, [{note: msg}, {label: go, danger: true, fn: run}, {label: 'Cancel', fn: () => {}}]);
+}
+$('#filerow').onclick = e => fileMenu(e.currentTarget);
+$('#filerow2').onclick = e => fileMenu(e.currentTarget);
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const gz = bytes[0] === 0x1f && bytes[1] === 0x8b; // .gramps files are usually gzip-compressed XML
+    const text = gz ? await gunzip(bytes) : new TextDecoder().decode(bytes);
+    let d;
+    if (/^\s*</.test(text)) d = fromGrampsXML(text);
+    else { d = JSON.parse(text); if (!isTree(d)) throw new Error('not a family tree file'); }
+    replaceData(d); save();
+    toast(`Imported ${S.persons.length} people` + (d.skipped ? ` (${d.skipped})` : ''));
+  } catch (err) { toast('Import failed: ' + err.message); }
+});
+addEventListener('resize', () => applyView());
+
+// ---------- Gramps XML (.gramps) ----------
+// A .gramps file is Gramps XML (format 1.7.1, read by Gramps 5 and 6), gzip-compressed. People, names,
+// birth and death (date and place), notes and families with their children go both ways. How a partnership
+// began and ended is kept as family events: Marriage (or a custom "Partnership" for unmarried partners),
+// Divorce, and the custom "Separation" and "Partnership end".
+async function gunzip(bytes) { return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function gzip(text) { return await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// A free-text date as Gramps understands it: a (possibly about/before/after, estimated) date, or text kept as is.
+function toGrampsDate(s) {
+  s = String(s || '').trim(); if (!s) return null;
+  let t = s.toLowerCase(), type = '', quality = '', r;
+  for (const [re, ty] of [[/^(abt\.?|about|ca\.?|cca\.?|circa|c\.|asi|kolem)\s+/, 'about'], [/^(bef\.?|before|před)\s+/, 'before'], [/^(aft\.?|after|po)\s+/, 'after']])
+    if (re.test(t)) { type = ty; t = t.replace(re, ''); break; }
+  if (/^(est\.?|estimated)\s+/.test(t)) { quality = 'estimated'; t = t.replace(/^(est\.?|estimated)\s+/, ''); }
+  const month = w => MONTHS.findIndex(m => w.startsWith(m)) + 1;
+  let y, m = 0, d = 0;
+  if ((r = t.match(/^(\d{4})$/))) y = +r[1];
+  else if ((r = t.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/))) { y = +r[1]; m = +r[2]; d = +(r[3] || 0); }
+  else if ((r = t.match(/^(\d{1,2})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{4})$/))) { d = +r[1]; m = +r[2]; y = +r[3]; }
+  else if ((r = t.match(/^(?:(\d{1,2})\.?\s+)?([a-z]+)\.?\s+(\d{4})$/)) && month(r[2])) { d = +(r[1] || 0); m = month(r[2]); y = +r[3]; }
+  else return {str: s};
+  if (m > 12 || d > 31 || (d && !m)) return {str: s};
+  const two = n => String(n).padStart(2, '0');
+  return {val: String(y) + (m ? '-' + two(m) + (d ? '-' + two(d) : '') : ''), type, quality};
+}
+function fromGrampsDate(ev) {
+  const fmt = v => { const [y, m, d] = String(v || '').split('-').map(Number); return !y ? '' : d ? `${d}.${m}.${y}` : m ? `${MONTH_NAMES[m - 1]} ${y}` : String(y); };
+  for (const el of ev.children) {
+    const q = {estimated: 'est ', calculated: 'calc '}[el.getAttribute('quality')] || '';
+    if (el.localName === 'dateval') return q + ({about: 'abt ', before: 'bef ', after: 'aft '}[el.getAttribute('type')] || '') + fmt(el.getAttribute('val'));
+    if (el.localName === 'daterange') return q + `bet ${fmt(el.getAttribute('start'))} and ${fmt(el.getAttribute('stop'))}`;
+    if (el.localName === 'datespan') return q + `from ${fmt(el.getAttribute('start'))} to ${fmt(el.getAttribute('stop'))}`;
+    if (el.localName === 'datestr') return el.getAttribute('val') || '';
+  }
+  return '';
+}
+function toGrampsXML() {
+  const x = v => esc(v), now = Math.floor(Date.now() / 1000), pad = n => String(n).padStart(4, '0');
+  const hnd = id => id.startsWith('_') ? id : '_' + id;
+  const events = [], places = new Map(), notes = [];
+  const placeRef = name => {
+    name = (name || '').trim(); if (!name) return null;
+    if (!places.has(name)) places.set(name, {h: `_pl${places.size}${uid()}`, id: 'P' + pad(places.size), name});
+    return places.get(name).h;
+  };
+  const event = (type, date, place, desc) => {
+    const h = `_ev${events.length}${uid()}`, g = toGrampsDate(date), pl = placeRef(place);
+    events.push(`    <event handle="${h}" change="${now}" id="E${pad(events.length)}">\n      <type>${x(type)}</type>\n` +
+      (g ? g.str != null ? `      <datestr val="${x(g.str)}"/>\n` : `      <dateval val="${g.val}"${g.type ? ` type="${g.type}"` : ''}${g.quality ? ` quality="${g.quality}"` : ''}/>\n` : '') +
+      (pl ? `      <place hlink="${pl}"/>\n` : '') + (desc ? `      <description>${x(desc)}</description>\n` : '') + '    </event>');
+    return h;
+  };
+  const famH = new Map(S.unions.map((u, i) => [u.id, {h: hnd(u.id), id: 'F' + pad(i)}]));
+  const people = S.persons.map((p, i) => {
+    const ev = [];
+    if (p.birth.date || p.birth.place) ev.push(event('Birth', p.birth.date, p.birth.place, 'Birth of ' + fullName(p)));
+    if (p.deceased) ev.push(event('Death', p.death.date, p.death.place, 'Death of ' + fullName(p)));
+    const name = (type, sur, alt) => `      <name${alt ? ' alt="1"' : ''} type="${type}">\n` + (p.given ? `        <first>${x(p.given)}</first>\n` : '') + (sur ? `        <surname>${x(sur)}</surname>\n` : '') + '      </name>\n';
+    const married = p.birthSurname && p.birthSurname !== p.surname; // Gramps: the birth name first, the married name as an alternate
+    let nh = '';
+    if (p.notes.trim()) { nh = `_no${notes.length}${uid()}`; notes.push(`    <note handle="${nh}" change="${now}" id="N${pad(notes.length)}" type="Person Note">\n      <text>${x(p.notes)}</text>\n    </note>`); }
+    const pu = R.parentU.get(p.id);
+    return `    <person handle="${hnd(p.id)}" change="${now}" id="I${pad(i)}">\n      <gender>${{m: 'M', f: 'F'}[p.sex] || 'U'}</gender>\n` +
+      (married ? name('Birth Name', p.birthSurname) + name('Married Name', p.surname, true) : name('Birth Name', p.surname)) +
+      ev.map(h => `      <eventref hlink="${h}" role="Primary"/>\n`).join('') +
+      (pu ? `      <childof hlink="${famH.get(pu.id).h}"/>\n` : '') +
+      unionsOf(p.id).map(u => `      <parentin hlink="${famH.get(u.id).h}"/>\n`).join('') +
+      (nh ? `      <noteref hlink="${nh}"/>\n` : '') + '    </person>';
+  });
+  const families = S.unions.map(u => {
+    const ps = u.partners.map(person);
+    let father = ps.find(q => q.sex === 'm'), mother = ps.find(q => q.sex === 'f');
+    for (const q of ps) if (q !== father && q !== mother) { if (!father) father = q; else if (!mother) mother = q; }
+    const ev = [];
+    if (u.since) ev.push(event(u.kind === 'partners' ? 'Partnership' : 'Marriage', u.since, '', ''));
+    if (u.until || u.kind === 'divorced' || u.kind === 'separated') ev.push(event({divorced: 'Divorce', separated: 'Separation'}[u.kind] || 'Partnership end', u.until, '', ''));
+    const rel = ps.length < 2 ? 'Unknown' : u.kind === 'partners' ? 'Unmarried' : 'Married';
+    return `    <family handle="${famH.get(u.id).h}" change="${now}" id="${famH.get(u.id).id}">\n      <rel type="${rel}"/>\n` +
+      (father ? `      <father hlink="${hnd(father.id)}"/>\n` : '') + (mother ? `      <mother hlink="${hnd(mother.id)}"/>\n` : '') +
+      ev.map(h => `      <eventref hlink="${h}" role="Family"/>\n`).join('') +
+      u.children.map(c => `      <childref hlink="${hnd(c)}"/>\n`).join('') + '    </family>';
+  });
+  const pls = [...places.values()].map(p => `    <placeobj handle="${p.h}" change="${now}" id="${p.id}" type="Unknown">\n      <ptitle>${x(p.name)}</ptitle>\n      <pname value="${x(p.name)}"/>\n    </placeobj>`);
+  const sec = (tag, list) => list.length ? `  <${tag}>\n${list.join('\n')}\n  </${tag}>\n` : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE database PUBLIC "-//Gramps//DTD Gramps XML 1.7.1//EN"
+"http://gramps-project.org/xml/1.7.1/grampsxml.dtd">
+<database xmlns="http://gramps-project.org/xml/1.7.1/">
+  <header>
+    <created date="${new Date().toISOString().slice(0, 10)}" version="5.1.0"/>
+    <researcher/>
+  </header>
+` + sec('events', events) + sec('people', people) + sec('families', families) + sec('places', pls) + sec('notes', notes) + '</database>\n';
+}
+async function exportGramps() {
+  if (!S.persons.length) return toast('The tree is empty');
+  download(`${slug()}-${new Date().toISOString().slice(0, 10)}.gramps`, await gzip(toGrampsXML()), 'application/x-gramps');
+}
+function fromGrampsXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror') || doc.documentElement.localName !== 'database') throw new Error('not a Gramps XML file');
+  const kids = (el, name) => el ? [...el.children].filter(c => c.localName === name) : [];
+  const kid = (el, name) => kids(el, name)[0];
+  const txt = el => el?.textContent.trim() || '';
+  const all = (sec, name) => kids(kid(doc.documentElement, sec), name);
+  const byHandle = list => new Map(list.map(el => [el.getAttribute('handle'), el]));
+  const evs = byHandle(all('events', 'event')), pls = byHandle(all('places', 'placeobj')), nts = byHandle(all('notes', 'note'));
+  const placeName = h => { // the place's full title, or its name followed by the places it lies in
+    const parts = []; let el = pls.get(h), n = 0;
+    if (el && kid(el, 'ptitle')) return txt(kid(el, 'ptitle'));
+    while (el && n++ < 10) { parts.push(kid(el, 'pname')?.getAttribute('value') || ''); el = pls.get(kid(el, 'placeref')?.getAttribute('hlink')); }
+    return parts.filter(Boolean).join(', ');
+  };
+  const evInfo = h => { const e = evs.get(h); return e && {type: txt(kid(e, 'type')), date: fromGrampsDate(e), place: placeName(kid(e, 'place')?.getAttribute('hlink'))}; };
+  const noteText = el => kids(el, 'noteref').map(r => txt(kid(nts.get(r.getAttribute('hlink')), 'text'))).filter(Boolean).join('\n\n');
+  const surnameOf = n => { const ss = kids(n, 'surname'), s0 = ss.find(z => z.getAttribute('prim') !== '0') || ss[0]; return s0 ? [s0.getAttribute('prefix'), txt(s0)].filter(Boolean).join(' ') : ''; };
+  const persons = all('people', 'person').map(el => {
+    const names = kids(el, 'name'), prim = names.find(n => n.getAttribute('alt') !== '1') || names[0];
+    const marr = names.find(n => n !== prim && n.getAttribute('type') === 'Married Name');
+    const evl = kids(el, 'eventref').filter(r => !r.getAttribute('role') || r.getAttribute('role') === 'Primary').map(r => evInfo(r.getAttribute('hlink'))).filter(Boolean);
+    const first = t => evl.find(e => e.type === t);
+    const birth = first('Birth') || first('Baptism') || first('Christening'), death = first('Death') || first('Burial') || first('Cremation');
+    const pre = e => e && e.type !== 'Birth' && e.type !== 'Death' && e.date ? {Baptism: 'bapt ', Christening: 'chr ', Burial: 'bur ', Cremation: 'crem '}[e.type] : '';
+    return blankPerson({
+      id: el.getAttribute('handle'),
+      given: txt(kid(prim, 'first')),
+      surname: marr ? surnameOf(marr) : surnameOf(prim),
+      birthSurname: marr ? surnameOf(prim) : '',
+      sex: {M: 'm', F: 'f'}[txt(kid(el, 'gender'))] || 'u',
+      birth: {date: birth ? pre(birth) + birth.date : '', place: birth?.place || ''},
+      deceased: !!death,
+      death: {date: death ? pre(death) + death.date : '', place: death?.place || ''},
+      notes: noteText(el),
+    });
+  });
+  let noParents = 0;
+  const unions = all('families', 'family').map(el => {
+    const partners = ['father', 'mother'].map(t => kid(el, t)?.getAttribute('hlink')).filter(Boolean);
+    const rel = kid(el, 'rel')?.getAttribute('type');
+    const evl = kids(el, 'eventref').map(r => evInfo(r.getAttribute('hlink'))).filter(Boolean), ev = t => evl.find(e => e.type === t);
+    const start = ev('Marriage') || ev('Partnership'), end = ev('Divorce') || ev('Separation') || ev('Partnership end');
+    const kind = ev('Divorce') ? 'divorced' : ev('Separation') ? 'separated' : rel === 'Unmarried' ? 'partners' : 'married';
+    if (!partners.length) noParents++;
+    return {id: el.getAttribute('handle'), partners, kind, since: start?.date || '', until: end?.date || '', children: kids(el, 'childref').map(r => r.getAttribute('hlink'))};
+  });
+  if (!persons.length) throw new Error('the file has no people');
+  return {persons, unions, skipped: noParents ? `${noParents} famil${noParents === 1 ? 'y' : 'ies'} without parents left out` : ''};
+}
+
+// ---------- image export (SVG, PNG, WebP) ----------
+let exp = null, expSel = null;
+const expOpt = {fmt: 'png', scale: 2, bg: 'solid'};
+const slugify = t => String(t).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+// The drawing's own styles, with the colours of the theme that is on screen, so the file looks like the tree.
+const THEME = ['--bg', '--text', '--muted', '--node', '--node-stroke', '--link', '--accent', '--m', '--f', '--u'];
+function exportCSS() {
+  const cs = getComputedStyle(document.documentElement);
+  let css = ':root{' + THEME.map(v => `${v}:${cs.getPropertyValue(v).trim()}`).join(';') + '}';
+  for (const sh of document.styleSheets) {
+    let rules; try { rules = sh.cssRules; } catch { continue; }
+    for (const r of rules) if (r.selectorText && /^(svg text|\.person|#edges)/.test(r.selectorText) && !/:hover|\.dim|\.hit/.test(r.selectorText)) css += r.cssText;
+  }
+  return css;
+}
+// What a picture shows: the whole tree as it is laid out, or one person's lineage (all ancestors and
+// descendants, plus siblings and partners) laid out on its own, with that person outlined.
+function scene(kind, id) {
+  if (kind !== 'lineage') return {persons: S.persons, unions: S.unions, pos: L.pos, adjacent: L.adjacent, focus: null, name: slug()};
+  const keep = new Set([id, ...ancestors(id), ...siblingsOf(id).map(x => x.id), ...partnersOf(id), ...descendants(id)]);
+  const persons = S.persons.filter(p => keep.has(p.id));
+  const unions = S.unions.map(u => ({...u, partners: u.partners.filter(x => keep.has(x)), children: u.children.filter(x => keep.has(x))}))
+    .filter(u => u.partners.length && (u.children.length || u.partners.length === 2));
+  const all = [S.persons, S.unions];
+  let lay;
+  S.persons = persons; S.unions = unions; rebuildRel();
+  try { lay = computeLayout(); } finally { [S.persons, S.unions] = all; rebuildRel(); }
+  return {persons, unions, pos: lay.pos, adjacent: lay.adjacent, focus: id, name: `${slug()}-${slugify(fullName(person(id))) || 'person'}-lineage`};
+}
+function sceneRect(sc) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of sc.persons) { const v = sc.pos.get(p.id); x0 = Math.min(x0, v.x - CW / 2); x1 = Math.max(x1, v.x + CW / 2); y0 = Math.min(y0, v.y - CH / 2); y1 = Math.max(y1, v.y + CH / 2); }
+  const m = 40;
+  return {x: Math.floor(x0 - m), y: Math.floor(y0 - m), w: Math.ceil(x1 - x0 + 2 * m), h: Math.ceil(y1 - y0 + 2 * m)};
+}
+function exportSVG(sc, r, solid) { // r is a rectangle of the tree, in tree coordinates
+  const nodes = sc.persons.map(p => { const v = sc.pos.get(p.id); return `<g class="person${p.id === sc.focus ? ' sel' : ''}" transform="translate(${v.x - CW / 2},${v.y - CH / 2})">${nodeInner(p)}</g>`; }).join('');
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r.x} ${r.y} ${r.w} ${r.h}" width="${r.w}" height="${r.h}"><style>${exportCSS()}</style>` +
+    `<defs><clipPath id="cardclip"><rect width="${CW}" height="${CH}" rx="9"/></clipPath></defs>` +
+    (solid ? `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${bg}"/>` : '') +
+    `<g id="edges">${edgesHTML(unionGeoms(sc.pos, sc.unions, sc.adjacent))}</g>${nodes}</svg>`;
+}
+function expScale(r) { // the picture is never bigger than browsers can draw
+  return expOpt.fmt === 'svg' ? 1 : Math.min(expOpt.scale, 8192 / Math.max(r.w, r.h), Math.sqrt(64e6 / (r.w * r.h)));
+}
+function exportChooser(x, y) {
+  if (!S.persons.length) return toast('The tree is empty');
+  const items = [{note: 'Export as an image: SVG, PNG or WebP. What should it contain?'}, {label: 'Whole tree', fn: () => openExport(scene('all'))}];
+  if (sel) items.push({label: 'Lineage of ' + esc(fullName(person(sel))), fn: () => openExport(scene('lineage', sel))});
+  items.push({label: sel ? 'Lineage of someone else…' : 'Lineage of a person…', fn: () => pickPerson(x, y, 'Whose lineage?', S.persons.slice().sort(byName), id => openExport(scene('lineage', id)))},
+    {label: 'Select an area with the mouse…', fn: () => { expSel = {}; document.body.classList.add('exportsel'); $('#exphint').hidden = false; }},
+    {label: 'Cancel', fn: () => {}});
+  menu(x, y, items);
+}
+function endExportSelect() { expSel = null; document.body.classList.remove('exportsel'); $('#exphint').hidden = true; $('#marq').hidden = true; }
+svg.addEventListener('pointerdown', e => { // while choosing an area, the canvas only draws the box
+  if (!expSel) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (e.button !== 0) return;
+  try { svg.setPointerCapture(e.pointerId); } catch {}
+  expSel.s = {x: e.clientX, y: e.clientY};
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!expSel?.s) return;
+  const a = expSel.s, m = $('#marq');
+  m.hidden = false; m.style.left = Math.min(a.x, e.clientX) + 'px'; m.style.top = Math.min(a.y, e.clientY) + 'px';
+  m.style.width = Math.abs(e.clientX - a.x) + 'px'; m.style.height = Math.abs(e.clientY - a.y) + 'px';
+});
+window.addEventListener('pointerup', e => {
+  if (!expSel?.s) return;
+  const a = expSel.s; expSel.s = null; $('#marq').hidden = true;
+  if (Math.abs(e.clientX - a.x) < 12 || Math.abs(e.clientY - a.y) < 12) return; // too small: try again
+  const p = toWorld(Math.min(a.x, e.clientX), Math.min(a.y, e.clientY)), q = toWorld(Math.max(a.x, e.clientX), Math.max(a.y, e.clientY));
+  endExportSelect();
+  openExport(scene('all'), {x: Math.round(p.x), y: Math.round(p.y), w: Math.round(q.x - p.x), h: Math.round(q.y - p.y)});
+});
+$('#exphintx').onclick = endExportSelect;
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || (!expSel && !exp)) return;
+  e.stopPropagation(); expSel ? endExportSelect() : closeExport();
+}, true);
+function openExport(sc, r = sceneRect(sc)) { exp = {sc, r}; $('#exp').hidden = false; renderExp(); }
+function closeExport() { exp = null; $('#exp').hidden = true; $('#exp').innerHTML = ''; }
+function renderExp() {
+  const r = exp.r, raster = expOpt.fmt !== 'svg', k = expScale(r);
+  const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-o="${key}" data-v="${v}" class="${expOpt[key] == v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(exportSVG(exp.sc, r, expOpt.bg === 'solid'));
+  const what = exp.sc.focus ? 'Lineage of ' + esc(fullName(person(exp.sc.focus))) : 'Export as image';
+  $('#exp').innerHTML = `<div class="title" style="font-size:15px;font-weight:600">${what}</div>
+    <div class="prev"><img alt="Preview" src="${src}"></div>
+    <div class="lbl">Format</div>${seg('fmt', [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP']])}
+    <div class="lbl">Background</div>${seg('bg', [['transparent', 'Transparent'], ['solid', 'Canvas colour']])}
+    ${raster ? `<div class="lbl">Resolution</div>${seg('scale', [[1, '1×'], [2, '2×'], [3, '3×']])}` : ''}
+    <div class="hint" style="margin-top:6px">${raster ? `${Math.round(r.w * k)} × ${Math.round(r.h * k)} px${k < expOpt.scale ? ' (reduced to the largest size browsers can draw)' : ''}` : `${r.w} × ${r.h}, scales without losing sharpness`}</div>
+    <div class="foot"><button data-x="cancel">Cancel</button><button class="go" data-x="go">Export</button></div>`;
+}
+$('#exp').addEventListener('click', async e => {
+  const o = e.target.closest('[data-o]'), x = e.target.closest('[data-x]')?.dataset.x;
+  if (o) { expOpt[o.dataset.o] = o.dataset.o === 'scale' ? +o.dataset.v : o.dataset.v; return renderExp(); }
+  if (x === 'cancel') return closeExport();
+  if (x !== 'go') return;
+  try { await doExport(); closeExport(); } catch (err) { toast('That did not work: ' + err.message); }
+});
+async function doExport() {
+  const {sc, r} = exp, text = exportSVG(sc, r, expOpt.bg === 'solid'), name = `${sc.name}-${new Date().toISOString().slice(0, 10)}`;
+  if (expOpt.fmt === 'svg') return download(name + '.svg', text, 'image/svg+xml');
+  const k = expScale(r), W = Math.round(r.w * k), H = Math.round(r.h * k), type = expOpt.fmt === 'webp' ? 'image/webp' : 'image/png';
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('the drawing could not be rendered')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text); });
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(img, 0, 0, W, H);
+  const blob = await new Promise(ok => cv.toBlob(ok, type, 0.95));
+  if (!blob) throw new Error('the image is too large for this browser');
+  if (blob.type !== type) toast('This browser cannot save WebP, so the file is a PNG');
+  download(name + (blob.type === 'image/webp' ? '.webp' : '.png'), blob, blob.type);
+}
+
+// ---------- sample ----------
+function loadSample() {
+  pushUndo();
+  const persons = [], unions = [];
+  const P = (given, surname, sex, born, died, o = {}) => {
+    const p = blankPerson({given, surname, sex, birth: {date: born, place: o.bp || ''}, deceased: !!died || !!o.dead, death: {date: died || '', place: o.dp || ''}, birthSurname: o.nee || '', notes: o.notes || ''});
+    persons.push(p); return p.id;
+  };
+  const U = (a, b, children, kind = 'married', since = '', until = '') => unions.push({id: uid(), partners: [a, b].filter(Boolean), kind, since, until, children});
+  const josef = P('Josef', 'Dvořák', 'm', '3 Mar 1898', '1971', {bp: 'Kutná Hora', notes: 'Blacksmith, like his father.'});
+  const marie = P('Marie', 'Dvořáková', 'f', '1902', '1980', {nee: 'Horáková', bp: 'Čáslav'});
+  const karel = P('Karel', 'Svoboda', 'm', '1895', '1960', {bp: 'Kolín'});
+  const anna = P('Anna', 'Svobodová', 'f', 'abt 1899', '1975', {nee: 'Černá'});
+  const jan = P('Jan', 'Dvořák', 'm', '1925', '2001', {bp: 'Kutná Hora'});
+  const ludmila = P('Ludmila', 'Křížová', 'f', '1928', '2015', {nee: 'Dvořáková'});
+  const pavel = P('Pavel', 'Kříž', 'm', '1926', '1999');
+  const vera = P('Věra', 'Dvořáková', 'f', '1927', '2010', {nee: 'Svobodová', bp: 'Kolín'});
+  const frantisek = P('František', 'Svoboda', 'm', '1930', '1990');
+  const eva = P('Eva', 'Malá', 'f', '1932', '2004');
+  const helena = P('Helena', 'Svobodová', 'f', '1938', '', {nee: 'Benešová'});
+  const jiri = P('Jiří', 'Kříž', 'm', '1953', '');
+  const petr = P('Petr', 'Dvořák', 'm', '1952', '');
+  const jana = P('Jana', 'Dvořáková', 'f', '1954', '', {nee: 'Nová'});
+  const hana = P('Hana', 'Benešová', 'f', '1955', '', {nee: 'Dvořáková'});
+  const michal = P('Michal', 'Beneš', 'm', '1953', '2019');
+  const tomas = P('Tomáš', 'Dvořák', 'm', '1959', '');
+  const lucie = P('Lucie', 'Svobodová', 'f', '1958', '');
+  const martin = P('Martin', 'Svoboda', 'm', '1966', '');
+  const ondrej = P('Ondřej', 'Dvořák', 'm', '1980', '');
+  const klara = P('Klára', 'Dvořáková', 'f', '1984', '', {nee: 'Horká'});
+  const katerina = P('Kateřina', 'Dvořáková', 'f', '1983', '');
+  const lukas = P('Lukáš', 'Pokorný', 'm', '1981', '');
+  const adam = P('Adam', 'Beneš', 'm', '1985', '');
+  const tereza = P('Tereza', 'Dvořáková', 'f', '1990', '');
+  const matyas = P('Matyáš', 'Dvořák', 'm', '2012', '');
+  const eliska = P('Eliška', 'Dvořáková', 'f', '2015', '');
+  const rozalie = P('Rozálie', 'Pokorná', 'f', '2018', '');
+  U(josef, marie, [jan, ludmila], 'married', '1924');
+  U(karel, anna, [vera, frantisek], 'married', '1923');
+  U(pavel, ludmila, [jiri], 'married', '1951');
+  U(jan, vera, [petr, hana, tomas], 'married', '1950');
+  U(frantisek, eva, [lucie], 'divorced', '1956', '1962');
+  U(frantisek, helena, [martin], 'married', '1964');
+  U(petr, jana, [ondrej, katerina], 'married', '1978');
+  U(michal, hana, [adam], 'married', '1984');
+  U(tomas, null, [tereza]);
+  U(ondrej, klara, [matyas, eliska], 'married', '2010');
+  U(lukas, katerina, [rozalie], 'partners', '2014');
+  S.persons = persons; S.unions = unions; sel = null; shown = new Map();
+  save(); relayout();
+  toast('Sample family loaded — click anyone to edit');
+}
+
+// ---------- start ----------
+applyView();
+rebuildRel();
+L = computeLayout();
+shown = new Map([...L.pos].map(([k, v]) => [k, {...v}]));
+buildNodes(); drawFrame(); renderSide(); renderInspector(); renderEmpty();
+if (S.persons.length && !localStorage.getItem(KEY + '-seen')) fit(true);
+try { localStorage.setItem(KEY + '-seen', '1'); } catch {}
+renderFileBtn(); restoreFile();
+</script>
+</body>
+</html>
