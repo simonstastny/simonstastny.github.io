@@ -2,6 +2,8 @@
 <html>
 <head>
 <meta charset="utf-8">
+<script async src="/analytics.js"></script>
+<script defer src="/credit.js" data-place="flow" data-into="[data-credit-host]"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
 /* ============================================================
@@ -158,7 +160,7 @@
 </helmet>
 
 <div style="min-height: 100dvh; background: #1A1511; display: flex; justify-content: center;">
-<div style="width: 100%; max-width: 430px; min-height: 100dvh; background: #F2E6CE; display: flex; flex-direction: column; font-family: 'Oswald', sans-serif; color: #26201A; position: relative;">
+<div data-credit-host style="width: 100%; max-width: 430px; min-height: 100dvh; background: #F2E6CE; display: flex; flex-direction: column; font-family: 'Oswald', sans-serif; color: #26201A; position: relative;">
 
   <!-- ============ SETUP ============ -->
   <sc-if value="{{ isSetup }}" hint-placeholder-val="{{ true }}">

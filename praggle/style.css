@@ -234,6 +234,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   body.collapsed #panel.over .route { display: flex; }
   #brand { position: fixed; top: 8px; left: 8px; width: min(220px, calc(100vw - 66px)); pointer-events: none; }
   #panel, .box { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 10px; }
+  /* The sheet scrolls as a whole; don't let a tall sheet squash the game panel. */
+  #panel { flex-shrink: 0; }
   .box { border-top: 1px solid var(--border); padding-top: 10px; }
   .guess-row { height: 44px; }
   #guess { font-size: 16px; } /* below 16px, iOS Safari zooms the page on focus */
