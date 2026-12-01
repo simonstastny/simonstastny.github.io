@@ -33,6 +33,8 @@
       unknown: (q) => `„${q}“ tu není, vyberte čtvrť z nabídky.`,
       already: (n) => `${n} už máte.`,
       endpoint: (n) => `${n} je start nebo cíl.`,
+      linkUnknown: (q) => `Odkaz: „${q}“ tu není, místo toho je náhodná.`,
+      linkNear: "Odkaz: start a cíl spolu sousedí, cíl je proto náhodný.",
       det: ["na trase", "zajížďka 1", "zajížďka 2", "mimo"],
       legRoute: "na nejkratší cestě", legExtra: "zajížďka", legEnds: "start a cíl",
       hinted: "nápověda",
@@ -80,6 +82,8 @@
       unknown: (q) => `“${q}” isn't here; pick a district from the list.`,
       already: (n) => `You already have ${n}.`,
       endpoint: (n) => `${n} is the start or the end.`,
+      linkUnknown: (q) => `Link: “${q}” isn't here; a random one is used instead.`,
+      linkNear: "Link: the start and the end are neighbours, so the end is random.",
       det: ["on route", "detour 1", "detour 2", "off route"],
       legRoute: "on a shortest route", legExtra: "detour", legEnds: "start and end",
       hinted: "hint",
@@ -291,10 +295,42 @@
 
     let saved = null;
     try { saved = localStorage.getItem(SET_KEY); } catch {}
-    setSet(saved in sets ? saved : "ku");
+    setSet(link?.set in sets ? link.set : saved in sets ? saved : "ku");
     $("guess").disabled = false;
-    newGame();
+    linkedGame();
   });
+
+  // A game from the link: ?from=Vinohrady&to=Smíchov&set=ku plays that start
+  // and end (names as in the game; accents and case don't matter). Either end
+  // can be left out and is then random; set is ku (default) or mc. The
+  // parameters are taken out of the address right away, so a reload or a new
+  // game is random again.
+  const link = (() => {
+    const url = new URL(location.href), p = url.searchParams;
+    const [from, to, set] = ["from", "to", "set"].map((k) => p.get(k)?.trim() || null);
+    if (![...p.keys()].some((k) => ["from", "to", "set"].includes(k))) return null;
+    for (const k of ["from", "to", "set"]) p.delete(k);
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    return { from, to, set };
+  })();
+
+  // The first game: the link's start and end, else a random one.
+  function linkedGame() {
+    if (!link) return newGame();
+    const S = sets[setKey];
+    const find = (q) => (q === null ? undefined : S.folded.indexOf(fold(q)));
+    const fixed = { start: find(link.from), end: find(link.to) };
+    let msg = "";
+    for (const [k, q] of [["start", link.from], ["end", link.to]])
+      if (fixed[k] === -1) { fixed[k] = undefined; msg ||= T.linkUnknown(q); }
+    if (fixed.start !== undefined && fixed.end !== undefined &&
+        (fixed.start === fixed.end || S.nb[fixed.start].includes(fixed.end))) {
+      fixed.end = undefined;
+      msg ||= T.linkNear;
+    }
+    newGame(fixed);
+    if (msg) setMsg(msg);
+  }
 
   // ---- game -----------------------------------------------------------------
 
@@ -314,18 +350,28 @@
     newGame();
   });
 
-  function newGame() {
+  // fixed: a start and/or an end to play (from a link); the rest is random.
+  function newGame(fixed = {}) {
     const S = sets[setKey];
     if (!S) return;
     const [lo, hi] = PAIR_STEPS[setKey];
-    let start, end, ds;
-    // A random start, then a random end the right number of borders away.
-    for (let tries = 0; tries < 100; tries++) {
-      start = Math.floor(Math.random() * S.names.length);
-      ds = bfs(S.nb, start).dist;
-      const ends = [...ds].filter(([, d]) => d >= lo && d <= hi).map(([i]) => i);
-      if (ends.length) { end = pick(ends); break; }
+    let { start, end } = fixed;
+    if (start === undefined || end === undefined) {
+      // A random start (or the given end), then a random other end the right
+      // number of borders away; distances are the same both ways.
+      const given = start ?? end;
+      let a, b;
+      for (let tries = 0; tries < 100 && b === undefined; tries++) {
+        a = given ?? Math.floor(Math.random() * S.names.length);
+        const d = bfs(S.nb, a).dist;
+        const others = [...d].filter(([, x]) => x >= lo && x <= hi).map(([i]) => i);
+        if (others.length) b = pick(others);
+        else if (given !== undefined) b = [...d].sort((x, y) => y[1] - x[1])[0][0]; // nothing that far: the farthest
+      }
+      if (end !== undefined) [start, end] = [b, a];
+      else [start, end] = [a, b];
     }
+    const ds = bfs(S.nb, start).dist;
     const de = bfs(S.nb, end).dist;
     const D = ds.get(end);
     game = { start, end, ds, de, D, min: D - 1, limit: D - 1 + EXTRA_GUESSES, guesses: [], over: false, won: false, t0: performance.now(), t1: null };
@@ -349,8 +395,8 @@
     fitTo([start, end]);
     if (!isPhone()) $("guess").focus();
   }
-  $("new-game").addEventListener("click", newGame);
-  $("again").addEventListener("click", newGame);
+  $("new-game").addEventListener("click", () => newGame());
+  $("again").addEventListener("click", () => newGame());
 
   function tick() {
     $("time").textContent = fmtTime((game.t1 ?? performance.now()) - game.t0);
@@ -380,6 +426,27 @@
     return dist.has(game.end) ? pathTo(prev, game.start, game.end) : null;
   }
 
+  // Of all shortest routes (there are often several, equally short), the one
+  // through the most guessed districts: the one closest to what the player did.
+  // The hint and the route shown after a game both use it.
+  function bestShortest() {
+    const S = sets[setKey];
+    const { start, end, ds, de, D } = game;
+    const guessed = new Set(game.guesses.map((g) => g.i));
+    // Districts on some shortest route, nearest to the start first.
+    const on = [...ds.keys()].filter((i) => ds.get(i) + de.get(i) === D).sort((a, b) => ds.get(a) - ds.get(b));
+    const score = new Map([[start, 0]]), prev = new Map();
+    for (const v of on) {
+      if (v === start) continue;
+      let from = null;
+      for (const u of S.nb[v])
+        if (ds.get(u) === ds.get(v) - 1 && score.has(u) && (from === null || score.get(u) > score.get(from))) from = u;
+      score.set(v, score.get(from) + (guessed.has(v) ? 1 : 0));
+      prev.set(v, from);
+    }
+    return pathTo(prev, start, end);
+  }
+
   function finish(won, route = null) {
     game.over = true;
     game.won = won;
@@ -391,26 +458,20 @@
     $("guess").disabled = true;
     // Lost: show a shortest route on the map, unguessed parts in plain green.
     if (!won) {
-      const sp = pathTo(bfs(sets[setKey].nb, game.start).prev, game.start, game.end);
+      const sp = bestShortest();
       game.shortest = sp;
       for (const i of sp.slice(1, -1)) if (!used(i)) map.setFeatureState({ source: "districts", id: i }, { s: "0" });
     }
   }
 
-  // A hint: the next district on a shortest route, next to what is already
-  // connected to the start. Costs +1 and uses an attempt.
+  // A hint: the first district not guessed yet on the shortest route through
+  // the most guesses. Everything before it on that route is the start or
+  // guessed, so it's next to what is already connected to the start. Costs +1
+  // and uses an attempt.
   function hint() {
     if (!game || game.over) return;
-    const S = sets[setKey];
-    const allowed = new Set([game.start, game.end, ...game.guesses.map((g) => g.i)]);
-    const reach = bfs(S.nb, game.start, allowed).dist;
-    const onRoute = (i) => !used(i) && detour(i) === 0;
-    let best = null;
-    for (const u of reach.keys())
-      for (const v of S.nb[u])
-        if (onRoute(v) && (best === null || game.ds.get(v) > game.ds.get(best))) best = v;
-    if (best === null) best = [...game.ds.keys()].filter(onRoute).sort((a, b) => game.ds.get(a) - game.ds.get(b))[0];
-    if (best !== undefined && best !== null) addGuess(best, true);
+    const next = bestShortest().find((i) => !used(i));
+    if (next !== undefined) addGuess(next, true);
   }
   $("hint").addEventListener("click", hint);
   // Don't take the focus from the guess box: on phones that would close the keyboard.
@@ -499,7 +560,7 @@
     const notes = [];
     if (extras.length) notes.push(T.extraList(extras.join(", ")));
     if (game.route.length - 2 > game.min) {
-      const sp = pathTo(bfs(S.nb, game.start).prev, game.start, game.end);
+      const sp = bestShortest();
       notes.push(T.alsoShortest(sp.slice(1, -1).map((i) => S.names[i]).join(" → ")));
     }
     $("path-note").textContent = notes.join(" ");

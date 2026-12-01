@@ -31,8 +31,11 @@ because the street map comes from `../pragrep/data/streets.geojson`.
 - The game is won as soon as the guesses link start to end without a gap.
   You have the shortest route's length + 5 attempts (`EXTRA_GUESSES` in
   `app.js`); run out and the game shows a shortest route.
-- **Nápověda / Hint** adds the next district on a shortest route, next to what
-  is already connected to the start. It uses an attempt and costs +1.
+- There are often several equally short routes. The hint and the routes shown
+  after a game always take the one through the most of your guesses.
+- **Nápověda / Hint** adds the first district not guessed yet on that route,
+  so it's next to what is already connected to the start. It uses an attempt
+  and costs +1.
 - **Score**: `0` = a shortest route, guessed in order from the start; `+0` =
   a shortest route in another order; `+1`, `+2`… = each district beyond a
   shortest route, plus 1 per hint. The result also shows the time, the number
@@ -43,6 +46,20 @@ because the street map comes from `../pragrep/data/streets.geojson`.
   its top-right corner.
 - CS/EN switch (shared with pragrep), dark mode, and a bottom-sheet layout on
   phones (suggestions open upwards there, above the keyboard).
+
+## Links to a game
+
+To practise a particular route or share a game, add the start and the end to
+the address: `?from=Vinohrady&to=Smíchov&set=ku`.
+
+- Names as the game shows them; accents and case don't matter (`zizkov`,
+  `SMICHOV`). `set` is `ku` or `mc`; without it, the set you played last.
+- Either end can be left out and is then random, the right number of borders
+  away. An unknown name, or a start next to the end, also gets a random one,
+  with a note under the guess box.
+- The page takes these parameters out of the address as soon as it loads, so a
+  reload or **Nová hra** gives a random game again. Other parameters and the
+  `#…` part stay.
 
 ## Data
 
