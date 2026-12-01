@@ -56,6 +56,21 @@ svg.lineage #edges path{opacity:.35}
 .hbtn circle{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .hbtn path{stroke:#fff;stroke-width:2;stroke-linecap:round}
 .hbtn:hover circle{filter:brightness(1.12)}
+/* collapsing: a chevron on the selected card folds a side away; a ribbon with the count brings it back */
+.fbtn{cursor:pointer}
+.fbtn circle{fill:var(--panel);stroke:var(--node-stroke);stroke-width:1.2}
+.fbtn path{fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fbtn:hover circle,.fbtn:hover path{stroke:var(--accent)}
+.ribbon{cursor:pointer}
+.ribbon .ghost{fill:var(--bg);stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 4}
+.ribbon .stub{stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 3}
+.ribbon text{fill:var(--muted);font-size:12px;text-anchor:middle}
+.ribbon text .n{fill:var(--text);font-weight:600}
+.ribbon:hover .ghost{stroke:var(--accent);stroke-dasharray:none}
+.ribbon:hover .stub{stroke:var(--accent)}
+#plist li.hid .nm,#plist li.hid .dot{opacity:.5}
+.lbl .lnk{border:none;background:none;padding:0;color:var(--accent);font-size:11px;text-transform:none;letter-spacing:0;cursor:pointer}
+.lbl .lnk:hover{text-decoration:underline}
 
 /* panels */
 .panel{position:fixed;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
@@ -207,6 +222,7 @@ body.exportsel svg#cv{cursor:crosshair}
     <g id="edges"></g>
     <g id="hl"></g>
     <g id="nodes"></g>
+    <g id="ribbons"></g>
     <g id="handles"></g>
   </g>
 </svg>
@@ -289,7 +305,7 @@ function normalize(d) {
     children.forEach(c => taken.add(c));
     return {id: u.id, partners, kind: u.kind || 'married', since: u.since ?? u.date ?? '', until: u.until || '', children};
   }).filter(u => u.partners.length && (u.children.length || u.partners.length === 2));
-  return {persons, unions, view: d.view || {x: innerWidth / 2, y: innerHeight / 2, k: 1}, opts: {lineage: true, ...d.opts}, savedAt: +d.savedAt || 0};
+  return {persons, unions, view: d.view || {x: innerWidth / 2, y: innerHeight / 2, k: 1}, opts: {lineage: true, ...d.opts}, folds: {up: (d.folds?.up || []).filter(x => ids.has(x)), down: (d.folds?.down || []).filter(x => ids.has(x))}, savedAt: +d.savedAt || 0};
 }
 function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('kindred'))); } catch { return normalize(null); } } // 'kindred': the project's working name
 let S = load();
@@ -297,7 +313,7 @@ let sel = null;            // selected person id
 let undoStack = [];
 let saveT;
 // What is written to localStorage and to the linked file.
-const serialize = () => ({app: 'rodokmen', version: 1, persons: S.persons, unions: S.unions, view: S.view, opts: S.opts, savedAt: S.savedAt});
+const serialize = () => ({app: 'rodokmen', version: 1, persons: S.persons, unions: S.unions, view: S.view, opts: S.opts, folds: S.folds, savedAt: S.savedAt});
 function save() { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch (e) { toast('Could not save: ' + e.message); } fileSoon(); }
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
 function pushUndo() { undoStack.push(JSON.stringify({persons: S.persons, unions: S.unions})); if (undoStack.length > 100) undoStack.shift(); }
@@ -374,7 +390,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 // Generations go in rows. Partners on one row are kept together as a "unit"; units are ordered on each row to
 // keep crossings low (barycentre sweeps), then slid sideways so that children sit under their parents
 // (a least-squares fit that keeps the order and the minimum gaps, solved row by row with isotonic regression).
-let L = {pos: new Map(), gen: new Map(), adjacent: new Set()};
+let L = {pos: new Map(), gen: new Map(), adjacent: new Set(), unions: [], hidden: new Set(), folds: new Map()};
 function computeLayout() {
   const gen = new Map(), comps = [];
   for (const start of S.persons) {
@@ -438,7 +454,8 @@ function layoutComponent(ids, gen, adjacent) {
   const rows = Array.from({length: G + 1}, () => []);
   units.forEach(u => rows[u.g].push(u));
   const sharesParents = (a, b) => a.members.some(m => { const pu = R.parentU.get(m); return pu && b.members.some(n => R.parentU.get(n) === pu); });
-  const gapAfter = row => row.map((u, i) => i < row.length - 1 ? (sharesParents(u, row[i + 1]) ? SGAP : FGAP) : 0);
+  const extra = new Map(); // room added after a unit so that families' lines stay apart (step 4)
+  const gapAfter = row => row.map((u, i) => i < row.length - 1 ? (sharesParents(u, row[i + 1]) ? SGAP : FGAP) + (extra.get(u) || 0) : 0);
   const pack = row => { let x = 0; const gaps = gapAfter(row); row.forEach((u, i) => { u.x = x; x += u.w + gaps[i]; }); };
   const reindex = un => un.members.forEach((m, i) => unitOf.get(m).i = i);
   rows.forEach(pack);
@@ -480,7 +497,18 @@ function layoutComponent(ids, gen, adjacent) {
       if (!b) { b = {pu: best.pu, a: best.a, units: [], by: new Map()}; blocks.set(best.pu, b); }
       b.units.push(un); b.by.set(un, bornKey(best.m));
     }
-    for (const b of blocks.values()) b.units.sort((x, y) => b.by.get(x) - b.by.get(y));
+    // With `pull`, a child married into another family on this row goes to the end of their own block that
+    // faces their spouse's parents, even out of birth order, so that the two families' lines don't cross.
+    for (const b of blocks.values()) {
+      const side = new Map(b.units.map(un => {
+        if (!pull) return [un, 0];
+        const out = un.members.map(m => R.parentU.get(m)).filter(pu => pu && pu !== b.pu).map(attach).filter(a => a != null);
+        if (!out.length) return [un, 0];
+        const a = out.reduce((s, x) => s + x, 0) / out.length;
+        return [un, a < b.a ? -1 : 1, a];
+      }).map(([un, sd, a]) => [un, {sd, a}]));
+      b.units.sort((x, y) => (side.get(x).sd - side.get(y).sd) || (side.get(x).sd ? side.get(x).a - side.get(y).a : b.by.get(x) - b.by.get(y)));
+    }
     // families that share a parent (half-siblings) form one group
     const groups = [], groupOf = new Map();
     for (const b of blocks.values()) {
@@ -511,7 +539,7 @@ function layoutComponent(ids, gen, adjacent) {
     row.splice(0, row.length, ...items.flatMap(it => it.units));
     pack(row);
   };
-  let noFlip = false;
+  let noFlip = false, pull = false;
   const flipRow = row => { // a couple sits with each partner on the side of their own parents
     if (noFlip) return;
     for (const un of row) {
@@ -540,21 +568,59 @@ function layoutComponent(ids, gen, adjacent) {
   const restore = sn => { sn.rows.forEach((r, g) => rows[g].splice(0, rows[g].length, ...r)); units.forEach((u, i) => { u.members = sn.members[i].slice(); reindex(u); }); rows.forEach(pack); };
   const start = snap();
   let best = null;
-  for (const v of [{}, {noFlip: true}, {rev: true}, {rev: true, noFlip: true}, {turn: true}, {turn: true, noFlip: true}]) {
+  const tries = [{}, {noFlip: true}, {rev: true}, {rev: true, noFlip: true}, {turn: true}, {turn: true, noFlip: true}];
+  for (const v of [...tries, ...tries.map(t => ({...t, pull: true}))]) { // birth order is kept unless a crossing forces otherwise
     restore(start);
     if (v.rev) rows.forEach(r => { r.reverse(); pack(r); });
     if (v.turn) units.forEach(u => { if (u.members.length > 1) { u.members.reverse(); reindex(u); } });
-    noFlip = !!v.noFlip;
+    noFlip = !!v.noFlip; pull = !!v.pull;
     for (let it = 0; it < 6; it++) {
       for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
       for (let g = G - 1; g >= 0; g--) sortRow(rows[g], keyUp);
     }
     for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
     const c = crossings();
-    if (!best || c < best.c) best = {c, sn: snap()};
+    if (!best || c < best.c) best = {c, v, sn: snap()};
     if (!c) break;
   }
-  restore(best.sn);
+  restore(best.sn); noFlip = !!best.v.noFlip; pull = !!best.v.pull;
+  // Lines still cross: try moving each unit elsewhere in its row (or turning a couple round), re-sort the rows
+  // below, and keep whatever crosses less. Birth order among siblings only gives way to fewer crossings.
+  if (best.c) {
+    const sibInv = () => {
+      let n = 0;
+      for (const row of rows) {
+        const ms = row.flatMap(u => u.members);
+        for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+          const pu = R.parentU.get(ms[i]);
+          if (pu && pu === R.parentU.get(ms[j]) && bornKey(ms[i]) > bornKey(ms[j])) n++;
+        }
+      }
+      return n;
+    };
+    const cost = () => crossings() * 1e4 + sibInv(), end = performance.now() + 200;
+    const below = g => { for (let h = g + 1; h <= G; h++) { sortRowDown(rows[h]); flipRow(rows[h]); } };
+    let cur = cost(), more = true;
+    while (more && cur >= 1e4 && performance.now() < end) {
+      more = false;
+      for (let g = 0; g <= G && performance.now() < end; g++) {
+        const row = rows[g];
+        for (let i = 0; i < row.length && performance.now() < end; i++) {
+          const un = row[i], moves = un.members.length > 1 ? [[i, true]] : [];
+          for (let j = 0; j < row.length; j++) if (j !== i) { moves.push([j, false]); if (un.members.length > 1) moves.push([j, true]); }
+          for (const [j, turn] of moves) {
+            const sn = snap();
+            row.splice(i, 1); row.splice(j, 0, un);
+            if (turn) { un.members.reverse(); reindex(un); }
+            pack(row); below(g);
+            const c = cost();
+            if (c < cur) { cur = c; more = true; break; }
+            restore(sn);
+          }
+        }
+      }
+    }
+  }
 
   // 3. slide units sideways: minimise the squared distance between each child and its parents' line
   const target = un => {
@@ -590,9 +656,46 @@ function layoutComponent(ids, gen, adjacent) {
     let i = 0;
     for (const b of blocks) for (let k = 0; k < b.n; k++, i++) row[i].x = b.v + offs[i];
   };
-  for (let it = 0; it < 60; it++) {
-    for (let g = 0; g <= G; g++) place(rows[g]);
-    for (let g = G; g >= 0; g--) place(rows[g]);
+  const placeAll = n => { for (let it = 0; it < n; it++) { for (let g = 0; g <= G; g++) place(rows[g]); for (let g = G; g >= 0; g--) place(rows[g]); } };
+  placeAll(60);
+
+  // 4. Between two rows, each family's lines (from the parents down to the line over the children, and along it)
+  // take up a stretch of the row. Where two families' stretches overlap, their lines could cross or run over
+  // each other, so widen the gap there (between the children, or between the parents) and slide again.
+  const FAMGAP = 24, fams = [];
+  for (const u of S.unions) {
+    const ps = u.partners.filter(x => unitOf.has(x));
+    if (!ps.length) continue;
+    const g = gen.get(ps[0]), kids = u.children.filter(c => unitOf.has(c) && gen.get(c) === g + 1);
+    if (kids.length) fams.push({u, g, ps, kids});
+  }
+  const before = (row, ua, ub) => { const i = row.indexOf(ua), j = row.indexOf(ub); return i >= 0 && i < j ? row[j - 1] : null; };
+  const tried = new Map(); // pair of families -> overlap last time; room that didn't help isn't added again
+  for (let round = 0; round < 40; round++) {
+    let grew = false;
+    for (let g = 0; g < G; g++) {
+      const list = fams.filter(f => f.g === g).map(f => {
+        const a = attach(f.u), xs = f.kids.map(cx);
+        const kl = f.kids[xs.indexOf(Math.min(...xs))], kr = f.kids[xs.indexOf(Math.max(...xs))];
+        const pl = f.ps.reduce((b, x) => cx(x) < cx(b) ? x : b), pr = f.ps.reduce((b, x) => cx(x) > cx(b) ? x : b);
+        return {u: f.u, a, kl, kr, pl, pr, lo: Math.min(a, ...xs), hi: Math.max(a, ...xs), kmin: Math.min(...xs), kmax: Math.max(...xs)};
+      }).sort((x, y) => x.kmin - y.kmin || x.a - y.a);
+      for (let i = 1; i < list.length; i++) {
+        const A = list[i - 1], B = list[i], d = A.hi + FAMGAP - B.lo;
+        // only families that can be told apart: B's parents and all its children right of A's (otherwise the
+        // lines cross whatever the spacing, and widening would never end)
+        if (d < 0.5 || !(A.a < B.a && A.kmax < B.kmin)) continue;
+        const key = A.u.id + ' ' + B.u.id;
+        if (tried.has(key) && tried.get(key) - d < 1) continue;
+        tried.set(key, d);
+        const kidRow = () => before(rows[g + 1], unitOf.get(A.kr).un, unitOf.get(B.kl).un);
+        const parRow = () => before(rows[g], unitOf.get(A.pr).un, unitOf.get(B.pl).un);
+        const u = B.lo === B.a ? parRow() || kidRow() : kidRow() || parRow();
+        if (u) { extra.set(u, (extra.get(u) || 0) + d); grew = true; }
+      }
+    }
+    if (!grew) break;
+    placeAll(30);
   }
 
   const out = new Map();
@@ -620,17 +723,62 @@ function orderCluster(cl, partnersFn) {
 }
 
 // ---------- drawing ----------
-const svg = $('#cv'), world = $('#world'), gEdges = $('#edges'), gHl = $('#hl'), gNodes = $('#nodes'), gHandles = $('#handles');
+const svg = $('#cv'), world = $('#world'), gEdges = $('#edges'), gHl = $('#hl'), gNodes = $('#nodes'), gHandles = $('#handles'), gRibbons = $('#ribbons');
 const NS = 'http://www.w3.org/2000/svg';
 let shown = new Map();     // positions currently on screen (they tween towards L.pos)
 const nodeEls = new Map();
 let anim = null;
 
+// ---------- collapsing ----------
+// Collapsing up at a person hides their ancestors; down hides their partners and descendants. Whoever would be
+// left with no visible tie to that person goes with them (siblings above, in-laws below), so nothing floats.
+const kin = id => [...parentsOf(id), ...partnersOf(id), ...childrenOf(id)];
+function foldSet(id, dir) {
+  const base = dir === 'up' ? ancestors(id) : new Set([...partnersOf(id), ...descendants(id)]);
+  base.delete(id);
+  if (!base.size) return base;
+  const keep = new Set([id]), st = [id]; // everything still reachable from the person without stepping on the folded side
+  while (st.length) for (const y of kin(st.pop())) if (!base.has(y) && !keep.has(y)) { keep.add(y); st.push(y); }
+  const hid = new Set(base), st2 = [...base];
+  while (st2.length) for (const y of kin(st2.pop())) if (!keep.has(y) && !hid.has(y)) { hid.add(y); st2.push(y); }
+  return hid;
+}
+const isFolded = (id, dir) => S.folds[dir].includes(id);
+function layoutOf(persons, unions) { // lay out just these people, as if they were the whole tree
+  const all = [S.persons, S.unions];
+  S.persons = persons; S.unions = unions; rebuildRel();
+  try { return computeLayout(); } finally { [S.persons, S.unions] = all; rebuildRel(); }
+}
+function computeVisibleLayout() {
+  const folds = new Map(), hidden = new Set();
+  for (const dir of ['up', 'down']) for (const id of S.folds[dir]) {
+    if (!person(id)) continue;
+    const h = foldSet(id, dir); folds.set(id + ':' + dir, h); h.forEach(x => hidden.add(x));
+  }
+  if (!hidden.size) return {...computeLayout(), unions: S.unions, hidden, folds};
+  const persons = S.persons.filter(p => !hidden.has(p.id));
+  const unions = S.unions.map(u => ({...u, partners: u.partners.filter(x => !hidden.has(x)), children: u.children.filter(x => !hidden.has(x))}))
+    .filter(u => u.partners.length && (u.children.length || u.partners.length === 2));
+  return {...layoutOf(persons, unions), unions, hidden, folds};
+}
+function setFold(id, dir, on) {
+  if (on === isFolded(id, dir)) return;
+  S.folds[dir] = on ? [...S.folds[dir], id] : S.folds[dir].filter(x => x !== id);
+  save(); relayout({anchor: id, spawn: on ? null : {from: id}});
+}
+function reveal(id) { // open every fold that hides this person
+  const open = [...L.folds].filter(([, h]) => h.has(id)).map(([k]) => k.split(':'));
+  if (!open.length) return;
+  for (const [x, dir] of open) S.folds[dir] = S.folds[dir].filter(y => y !== x);
+  save(); relayout({spawn: {from: open[0][0]}});
+}
+
 // anchor: keep this person where it is on the screen while the tree is re-laid out around it
 function relayout({anchor = sel, spawn = null} = {}) {
   rebuildRel();
   const old = shown;
-  L = computeLayout();
+  L = computeVisibleLayout();
+  if (sel && L.hidden.has(sel)) sel = null;
   const anc = [anchor, ...S.persons.map(p => p.id)].find(id => id && old.has(id) && L.pos.has(id));
   if (anc) {
     const dx = old.get(anc).x - L.pos.get(anc).x, dy = old.get(anc).y - L.pos.get(anc).y;
@@ -657,8 +805,9 @@ function tween(from, to) {
 }
 
 function buildNodes() {
-  for (const [id, el] of nodeEls) if (!person(id)) { el.remove(); nodeEls.delete(id); }
+  for (const [id, el] of nodeEls) if (!person(id) || L.hidden.has(id)) { el.remove(); nodeEls.delete(id); }
   for (const p of S.persons) {
+    if (L.hidden.has(p.id)) continue;
     let el = nodeEls.get(p.id);
     if (!el) { el = document.createElementNS(NS, 'g'); el.classList.add('person'); el.dataset.id = p.id; gNodes.appendChild(el); nodeEls.set(p.id, el); }
     fillNode(el, p);
@@ -743,7 +892,7 @@ function edgesHTML(geoms) {
 }
 function drawFrame() {
   for (const [id, el] of nodeEls) { const v = shown.get(id); if (v) el.setAttribute('transform', `translate(${v.x - CW / 2},${v.y - CH / 2})`); }
-  const geoms = unionGeoms(shown);
+  const geoms = unionGeoms(shown, L.unions);
   gEdges.innerHTML = edgesHTML(geoms);
   // the selected person's line of descent, up and down
   const ls = lineageSet();
@@ -758,17 +907,54 @@ function drawFrame() {
     hl += `<path d="${kidPath(g, kids)}"/>`;
   }
   gHl.innerHTML = hl;
+  drawRibbons();
   drawHandles();
+}
+// A dashed placeholder card above (ancestors) or below (partners and descendants) a card with a collapsed side,
+// saying how many people are folded away there and across how many generations. Clicking it unfolds them.
+function foldGens(id, set) { // distinct generations among the hidden people, measured from the person
+  const off = new Map([[id, 0]]), q = [id];
+  while (q.length) {
+    const x = q.shift(), o = off.get(x);
+    for (const [ys, d] of [[parentsOf(x), -1], [partnersOf(x), 0], [childrenOf(x), 1]])
+      for (const y of ys) if (set.has(y) && !off.has(y)) { off.set(y, o + d); q.push(y); }
+  }
+  return new Set([...set].map(x => off.get(x)).filter(o => o !== undefined)).size || 1;
+}
+function drawRibbons() {
+  let h = '';
+  const GW = 150, GH = 40, GAP = 16;
+  for (const [key, set] of L.folds) {
+    const [id, dir] = key.split(':'), v = shown.get(id);
+    if (!v || !set.size) continue;
+    const n = set.size, g = foldGens(id, set), up = dir === 'up';
+    const edge = up ? v.y - CH / 2 : v.y + CH / 2, y0 = up ? edge - GAP - GH : edge + GAP, x0 = v.x - GW / 2;
+    const all = up ? ancestors(id) : descendants(id);
+    const noun = [...set].every(x => all.has(x)) ? (up ? ['ancestor', 'ancestors'] : ['descendant', 'descendants']) : ['relative', 'relatives'];
+    const l1 = `<tspan class="n">${n}</tspan> ${noun[n === 1 ? 0 : 1]}`, l2 = `in ${g} generation${g === 1 ? '' : 's'}`;
+    h += `<g class="ribbon" data-act="unfold-${dir}" data-id="${id}"><title>${n} ${n === 1 ? 'person' : 'people'} collapsed — click to show</title>` +
+      `<line class="stub" x1="${v.x}" y1="${edge}" x2="${v.x}" y2="${up ? y0 + GH : y0}"/>` +
+      `<rect class="ghost" x="${x0}" y="${y0}" width="${GW}" height="${GH}" rx="8"/>` +
+      `<text x="${v.x}" y="${y0 + 17}">${l1}</text><text x="${v.x}" y="${y0 + 32}">${l2}</text></g>`;
+  }
+  gRibbons.innerHTML = h;
 }
 // + buttons around the selected person: parent above, partner to the right, child below
 function drawHandles() {
   const v = sel && shown.get(sel);
   if (!v) { gHandles.innerHTML = ''; return; }
   const plus = (x, y, act, title) => `<g class="hbtn" data-act="${act}" transform="translate(${x},${y})"><title>${title}</title><circle r="11"/><path d="M-5 0H5M0-5V5"/></g>`;
+  const fold = (x, y, act, up, title) => `<g class="fbtn" data-act="${act}" transform="translate(${x},${y})"><title>${title}</title><circle r="9"/><path d="${up ? 'M-4 2l4-4 4 4' : 'M-4-2l4 4 4-4'}"/></g>`;
+  const fu = isFolded(sel, 'up'), fd = isFolded(sel, 'down');
   let h = '';
-  if (parentsOf(sel).length < 2) h += plus(v.x, v.y - CH / 2 - 18, 'parent', 'Add a parent');
-  h += plus(v.x + CW / 2, v.y - CH / 2, 'partner', 'Add a partner'); // on the corner: the gap beside the card holds the couple's line
-  h += plus(v.x, v.y + CH / 2 + 18, 'child', 'Add a child');
+  if (parentsOf(sel).length < 2 && !fu) h += plus(v.x, v.y - CH / 2 - 18, 'parent', 'Add a parent');
+  if (!fd) {
+    h += plus(v.x + CW / 2, v.y - CH / 2, 'partner', 'Add a partner'); // on the corner: the gap beside the card holds the couple's line
+    h += plus(v.x, v.y + CH / 2 + 18, 'child', 'Add a child');
+  }
+  // collapse buttons on the left corners, when there is something to fold
+  if (!fu && parentsOf(sel).length) h += fold(v.x - CW / 2, v.y - CH / 2, 'fold-up', true, 'Collapse ancestors');
+  if (!fd && (partnersOf(sel).length || childrenOf(sel).length)) h += fold(v.x - CW / 2, v.y + CH / 2, 'fold-down', false, 'Collapse partners and descendants');
   gHandles.innerHTML = h;
 }
 
@@ -828,6 +1014,7 @@ function centerOn(id, minK) {
 
 // ---------- editing actions ----------
 function select(id, {center = false} = {}) {
+  if (id && L.hidden.has(id)) reveal(id); // picked from the list or the panel: unfold whatever hides them
   sel = id && person(id) ? id : null;
   document.body.classList.remove('sheet-side');
   styleNodes(); drawFrame(); renderInspector(); renderSide();
@@ -936,13 +1123,16 @@ const acts = {
 };
 function cleanUnions() { S.unions = S.unions.filter(u => u.partners.length && (u.children.length || u.partners.length === 2)); }
 function focusNew(id, center) {
+  if (L.hidden.has(id)) reveal(id); // added on a collapsed side: open it
   sel = id; styleNodes(); drawFrame(); renderInspector(); renderSide();
   if (center) setTimeout(() => centerOn(id), 30); else setTimeout(() => centerOn(id), 340);
   setTimeout(() => { const f = $('#insp [data-f="given"]'); if (f && !isMobile()) f.focus(); }, 0);
 }
 
 // the + buttons on the canvas
-function handleAct(act, sx, sy) {
+function handleAct(act, sx, sy, id) {
+  if (act.startsWith('unfold-')) return setFold(id, act.slice(7), false);
+  if (act.startsWith('fold-')) return sel && setFold(sel, act.slice(5), true);
   const p = person(sel); if (!p) return;
   if (act === 'partner') return acts.addPartner(p.id);
   if (act === 'parent') {
@@ -1040,11 +1230,11 @@ const plist = $('#plist');
 function renderSide() {
   const q = $('#search').value.trim().toLowerCase();
   const ps = S.persons.slice().sort(byName).filter(p => !q || (fullName(p) + ' ' + p.birthSurname + ' ' + p.birth.place).toLowerCase().includes(q));
-  plist.innerHTML = ps.map(p => `<li data-id="${p.id}" class="${p.id === sel ? 'on' : ''}"><span class="dot ${p.sex}"></span><span class="nm">${esc(p.surname ? `${p.surname}${p.given ? ', ' + p.given : ''}` : fullName(p))}</span><span class="yr">${esc(years(p))}</span></li>`).join('')
+  plist.innerHTML = ps.map(p => `<li data-id="${p.id}" class="${p.id === sel ? 'on' : ''}${L.hidden.has(p.id) ? ' hid' : ''}"${L.hidden.has(p.id) ? ' title="Collapsed — click to show"' : ''}><span class="dot ${p.sex}"></span><span class="nm">${esc(p.surname ? `${p.surname}${p.given ? ', ' + p.given : ''}` : fullName(p))}</span><span class="yr">${esc(years(p))}</span></li>`).join('')
     || `<li class="none-msg">${S.persons.length ? 'No match' : 'Nobody yet'}</li>`;
   for (const [id, el] of nodeEls) el.classList.toggle('hit', !!q && ps.some(p => p.id === id));
   const gens = L.gen.size ? Math.max(...L.gen.values()) + 1 : 0;
-  $('#stats').textContent = S.persons.length ? `${S.persons.length} ${S.persons.length === 1 ? 'person' : 'people'} · ${gens} generation${gens === 1 ? '' : 's'} · ${S.unions.filter(u => u.partners.length === 2).length} couples` : '';
+  $('#stats').textContent = S.persons.length ? `${S.persons.length} ${S.persons.length === 1 ? 'person' : 'people'} · ${gens} generation${gens === 1 ? '' : 's'} · ${S.unions.filter(u => u.partners.length === 2).length} couples${L.hidden.size ? ` · ${L.hidden.size} collapsed` : ''}` : '';
   $('#optLineage').checked = !!S.opts.lineage;
 }
 plist.onclick = e => { const li = e.target.closest('li[data-id]'); if (li) select(li.dataset.id, {center: true}); };
@@ -1065,6 +1255,11 @@ const insp = $('#insp');
 function relRow(id, extra = '', removeAct = '') {
   const p = person(id);
   return `<li><span class="dot ${p.sex}"></span><a data-go="${id}">${esc(fullName(p))}</a><span class="yr">${esc(years(p))}</span>${extra}<span class="sp"></span>${removeAct}</li>`;
+}
+function foldLink(id, dir) {
+  const on = isFolded(id, dir), n = on ? L.folds.get(id + ':' + dir)?.size || 0 : foldSet(id, dir).size;
+  if (!n) return '';
+  return `<span class="grow"></span><button class="lnk" data-a="fold" data-dir="${dir}" title="${on ? 'Show' : 'Hide'} ${n} ${n === 1 ? 'person' : 'people'} on the canvas">${on ? 'Expand' : 'Collapse'} (${n})</button>`;
 }
 function renderInspector() {
   const p = sel && person(sel);
@@ -1097,11 +1292,11 @@ function renderInspector() {
     <div class="lbl">Born</div><div class="grid2">${fld('birth.date', 'Date', p.birth.date)}${fld('birth.place', 'Place', p.birth.place)}</div>
     <div class="lbl"><label class="chk"><input type="checkbox" data-f="deceased"${p.deceased ? ' checked' : ''}> Deceased</label></div>
     ${p.deceased ? `<div class="grid2">${fld('death.date', 'Date of death', p.death.date)}${fld('death.place', 'Place', p.death.place)}</div>` : ''}
-    <div class="lbl">Parents</div>
+    <div class="lbl">Parents${foldLink(p.id, 'up')}</div>
     ${parents.length ? `<ul class="rel">${parents.map(x => relRow(x, '', `<button class="x" title="Not their parent" data-a="dropParent" data-p="${x}">×</button>`)).join('')}</ul>` : ''}
     ${parentBtns}
     ${pu ? `<div class="lbl">Siblings</div>${sibs.length ? `<ul class="rel">${sibs.map(s => relRow(s.id, s.half ? '<span class="tag">half</span>' : '')).join('')}</ul>` : ''}<div class="btns"><button class="add" data-a="addSibling">+ Sibling</button></div>` : ''}
-    <div class="lbl">Partners &amp; children</div>
+    <div class="lbl">Partners &amp; children${foldLink(p.id, 'down')}</div>
     ${unionHtml}
     <div class="btns"><button class="add" data-a="addPartner">+ Partner</button><button class="add plain" data-a="linkPartner">Link existing…</button>${!us.length ? '<button class="add plain" data-a="childU">+ Child</button>' : ''}</div>
     <div class="lbl">Notes</div>
@@ -1159,6 +1354,7 @@ insp.addEventListener('click', e => {
     case 'linkChild': return pickChild(p.id, u, x, y);
     case 'dropChild': return acts.removeChild(u, b.dataset.c);
     case 'delete': return acts.deletePerson(p.id);
+    case 'fold': return setFold(p.id, b.dataset.dir, !isFolded(p.id, b.dataset.dir));
   }
 });
 
@@ -1174,8 +1370,8 @@ svg.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') { touches.set(e.pointerId, {x: e.clientX, y: e.clientY}); if (touches.size === 2) { startPinch(); drag = null; return; } }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   cancelAnimationFrame(vAnim);
-  const h = e.target.closest('.hbtn'), node = e.target.closest('.person');
-  drag = {sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y, node: node?.dataset.id, act: h?.dataset.act, moved: false};
+  const h = e.target.closest('.hbtn, .fbtn, .ribbon'), node = e.target.closest('.person');
+  drag = {sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y, node: node?.dataset.id, act: h?.dataset.act, actId: h?.dataset.id, moved: false};
   svg.setPointerCapture(e.pointerId);
 });
 svg.addEventListener('pointermove', e => {
@@ -1198,7 +1394,7 @@ function endPointer(e) {
   const d = drag; drag = null; svg.classList.remove('panning');
   if (d.moved) return saveSoon();
   if (e.type === 'pointercancel') return;
-  if (d.act) handleAct(d.act, e.clientX + 8, e.clientY + 8);
+  if (d.act) handleAct(d.act, e.clientX + 8, e.clientY + 8, d.actId);
   else if (d.node) select(d.node);
   else select(null);
 }
@@ -1222,8 +1418,8 @@ document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains
 function step(dir) {
   if (!sel) { if (S.persons.length) select(S.persons[0].id, {center: true}); return; }
   let to = null;
-  if (dir === 'up') to = parentsOf(sel).slice().sort((a, b) => L.pos.get(a).x - L.pos.get(b).x)[0];
-  else if (dir === 'down') { const cs = childrenOf(sel); to = cs.slice().sort((a, b) => Math.abs(L.pos.get(a).x - L.pos.get(sel).x) - Math.abs(L.pos.get(b).x - L.pos.get(sel).x))[0]; }
+  if (dir === 'up') to = parentsOf(sel).filter(x => L.pos.has(x)).sort((a, b) => L.pos.get(a).x - L.pos.get(b).x)[0];
+  else if (dir === 'down') { const cs = childrenOf(sel).filter(x => L.pos.has(x)); to = cs.slice().sort((a, b) => Math.abs(L.pos.get(a).x - L.pos.get(sel).x) - Math.abs(L.pos.get(b).x - L.pos.get(sel).x))[0]; }
   else {
     const me = L.pos.get(sel), sgn = dir === 'right' ? 1 : -1;
     let best = Infinity;
@@ -1362,7 +1558,7 @@ function confirmReplace(x, y, what) {
     const old = fileHandle;
     if (old) await detachFile();
     if (what === 'sample') loadSample();
-    else { sel = null; mutate(() => { S.persons = []; S.unions = []; }); shown = new Map(); relayout(); }
+    else { sel = null; mutate(() => { S.persons = []; S.unions = []; S.folds = {up: [], down: []}; }); shown = new Map(); relayout(); }
     if (old) toast(`${what === 'new' ? 'New tree' : 'Sample family'} — ${old.name} was left as it is`);
   };
   if (!msg) return run();
@@ -1553,15 +1749,12 @@ function exportCSS() {
 // What a picture shows: the whole tree as it is laid out, or one person's lineage (all ancestors and
 // descendants, plus siblings and partners) laid out on its own, with that person outlined.
 function scene(kind, id) {
-  if (kind !== 'lineage') return {persons: S.persons, unions: S.unions, pos: L.pos, adjacent: L.adjacent, focus: null, name: slug()};
+  if (kind !== 'lineage') return {persons: S.persons.filter(p => L.pos.has(p.id)), unions: L.unions, pos: L.pos, adjacent: L.adjacent, focus: null, name: slug()}; // what is on screen
   const keep = new Set([id, ...ancestors(id), ...siblingsOf(id).map(x => x.id), ...partnersOf(id), ...descendants(id)]);
   const persons = S.persons.filter(p => keep.has(p.id));
   const unions = S.unions.map(u => ({...u, partners: u.partners.filter(x => keep.has(x)), children: u.children.filter(x => keep.has(x))}))
     .filter(u => u.partners.length && (u.children.length || u.partners.length === 2));
-  const all = [S.persons, S.unions];
-  let lay;
-  S.persons = persons; S.unions = unions; rebuildRel();
-  try { lay = computeLayout(); } finally { [S.persons, S.unions] = all; rebuildRel(); }
+  const lay = layoutOf(persons, unions);
   return {persons, unions, pos: lay.pos, adjacent: lay.adjacent, focus: id, name: `${slug()}-${slugify(fullName(person(id))) || 'person'}-lineage`};
 }
 function sceneRect(sc) {
@@ -1701,7 +1894,7 @@ function loadSample() {
   U(tomas, null, [tereza]);
   U(ondrej, klara, [matyas, eliska], 'married', '2010');
   U(lukas, katerina, [rozalie], 'partners', '2014');
-  S.persons = persons; S.unions = unions; sel = null; shown = new Map();
+  S.persons = persons; S.unions = unions; S.folds = {up: [], down: []}; sel = null; shown = new Map();
   save(); relayout();
   toast('Sample family loaded — click anyone to edit');
 }
@@ -1709,7 +1902,7 @@ function loadSample() {
 // ---------- start ----------
 applyView();
 rebuildRel();
-L = computeLayout();
+L = computeVisibleLayout();
 shown = new Map([...L.pos].map(([k, v]) => [k, {...v}]));
 buildNodes(); drawFrame(); renderSide(); renderInspector(); renderEmpty();
 if (S.persons.length && !localStorage.getItem(KEY + '-seen')) fit(true);
