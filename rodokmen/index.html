@@ -564,40 +564,70 @@ function layoutComponent(ids, gen, adjacent) {
     }
     return n;
   };
+  // A tree can often be drawn in more than one way with as few crossings (its mirror image, for a start), and a
+  // small edit should not flip it over: among equally good arrangements, prefer the one closest to the layout
+  // currently on screen (people on a row who swapped sides since).
+  const prevX = id => L.pos.get(id)?.x;
+  const hasPrev = ids.some(id => L.pos.has(id));
+  const drift = () => {
+    let n = 0;
+    for (const row of rows) {
+      const xs = row.flatMap(u => u.members.map(prevX)).filter(x => x != null);
+      for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) if (xs[i] > xs[j]) n++;
+    }
+    return n;
+  };
+  const sibInv = () => {
+    let n = 0;
+    for (const row of rows) {
+      const ms = row.flatMap(u => u.members);
+      for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+        const pu = R.parentU.get(ms[i]);
+        if (pu && pu === R.parentU.get(ms[j]) && bornKey(ms[i]) > bornKey(ms[j])) n++;
+      }
+    }
+    return n;
+  };
   const snap = () => ({rows: rows.map(r => r.slice()), members: units.map(u => u.members.slice())});
   const restore = sn => { sn.rows.forEach((r, g) => rows[g].splice(0, rows[g].length, ...r)); units.forEach((u, i) => { u.members = sn.members[i].slice(); reindex(u); }); rows.forEach(pack); };
   const start = snap();
+  let kept = null;
+  if (hasPrev) { // the order on screen; someone new goes where their nearest relatives were
+    const mean = xs => { xs = xs.filter(x => x != null); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null; };
+    const near = id => mean([...parentsOf(id), ...partnersOf(id), ...childrenOf(id), ...siblingsOf(id)].map(prevX));
+    rows.forEach(r => {
+      const k = new Map(r.map(u => [u, mean(u.members.map(prevX)) ?? mean(u.members.map(near)) ?? 1e15]));
+      r.sort((a, b) => k.get(a) - k.get(b)); pack(r);
+    });
+    for (const un of units) {
+      const xs = un.members.map(prevX);
+      if (xs.every(x => x != null) && xs[0] > xs.at(-1)) { un.members.reverse(); reindex(un); }
+    }
+    kept = snap(); restore(start);
+  }
   let best = null;
   const tries = [{}, {noFlip: true}, {rev: true}, {rev: true, noFlip: true}, {turn: true}, {turn: true, noFlip: true}];
-  for (const v of [...tries, ...tries.map(t => ({...t, pull: true}))]) { // birth order is kept unless a crossing forces otherwise
-    restore(start);
+  // with a layout on screen, the first try is to keep it as it is (the local search below can still improve it)
+  for (const v of [...(hasPrev ? [{keep: true}] : []), ...tries, ...tries.map(t => ({...t, pull: true}))]) { // birth order is kept unless a crossing forces otherwise
+    restore(v.keep ? kept : start);
     if (v.rev) rows.forEach(r => { r.reverse(); pack(r); });
     if (v.turn) units.forEach(u => { if (u.members.length > 1) { u.members.reverse(); reindex(u); } });
     noFlip = !!v.noFlip; pull = !!v.pull;
-    for (let it = 0; it < 6; it++) {
+    if (!v.keep) {
+      for (let it = 0; it < 6; it++) {
+        for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
+        for (let g = G - 1; g >= 0; g--) sortRow(rows[g], keyUp);
+      }
       for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
-      for (let g = G - 1; g >= 0; g--) sortRow(rows[g], keyUp);
     }
-    for (let g = 1; g <= G; g++) { sortRowDown(rows[g]); flipRow(rows[g]); }
-    const c = crossings();
-    if (!best || c < best.c) best = {c, v, sn: snap()};
-    if (!c) break;
+    const c = crossings(), si = sibInv(), dr = hasPrev ? drift() : 0;
+    if (!best || c < best.c || (c === best.c && (si < best.si || (si === best.si && dr < best.dr)))) best = {c, si, dr, v, sn: snap()};
+    if (!c && !si && !dr) break;
   }
   restore(best.sn); noFlip = !!best.v.noFlip; pull = !!best.v.pull;
   // Lines still cross: try moving each unit elsewhere in its row (or turning a couple round), re-sort the rows
   // below, and keep whatever crosses less. Birth order among siblings only gives way to fewer crossings.
   if (best.c) {
-    const sibInv = () => {
-      let n = 0;
-      for (const row of rows) {
-        const ms = row.flatMap(u => u.members);
-        for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
-          const pu = R.parentU.get(ms[i]);
-          if (pu && pu === R.parentU.get(ms[j]) && bornKey(ms[i]) > bornKey(ms[j])) n++;
-        }
-      }
-      return n;
-    };
     const cost = () => crossings() * 1e4 + sibInv(), end = performance.now() + 200;
     const below = g => { for (let h = g + 1; h <= G; h++) { sortRowDown(rows[h]); flipRow(rows[h]); } };
     let cur = cost(), more = true;
