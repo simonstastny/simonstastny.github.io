@@ -38,9 +38,9 @@ because the street map comes from `../pragrep/data/streets.geojson`.
   shortest route, plus 1 per hint. The result also shows the time, the number
   of guesses and hints, your route, the extra districts and, if yours was
   longer, a shortest route.
-- The logo (`assets/logo.svg`) is coloured like a finished route, with a dotted
-  trail under it. `assets/logo-dark.svg` is the same with the dark grey letters
-  lightened for dark mode.
+- The logo (`assets/logo.webp`, Prague's skyline over a map with a dotted
+  route between two pins) is as wide as the panel; the CS/EN switch sits on
+  its top-right corner.
 - CS/EN switch (shared with pragrep), dark mode, and a bottom-sheet layout on
   phones (suggestions open upwards there, above the keyboard).
 

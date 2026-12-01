@@ -40,8 +40,9 @@
       howText: "Hádejte čtvrti, které spojí start s cílem. Každý pokus se obarví podle toho, jestli leží na nejkratší cestě; v seznamu uvidíte, o kolik je případná zajížďka delší. Hra končí, jakmile vede souvislá cesta od startu do cíle.",
       howScore: (n) => `Skóre: <b>0</b> nejkratší cesta ve správném pořadí, <b>+0</b> nejkratší cesta v jiném pořadí, <b>+1</b>, <b>+2</b>… každá čtvrť navíc. Nápověda přidá +1. Pokusů máte o ${n} víc, než má nejkratší cesta.`,
       doneHead: "Hotovo! Skóre",
+      perfectHead: "Hotovo!",
       lostHead: "Došly pokusy",
-      perfect: "perfektní: nejkratší cesta ve správném pořadí",
+      perfect: "Nejkratší cesta ve správném pořadí.",
       otherOrder: "nejkratší cesta, jen v jiném pořadí",
       extra: (n) => `o ${n} ${cs(n, "čtvrť", "čtvrti", "čtvrtí")} navíc`,
       lostDesc: "Cesta zůstala nedokončená.",
@@ -86,8 +87,9 @@
       howText: "Guess the districts that connect the start with the end. Each guess is coloured by whether it lies on a shortest route; the list shows how long a detour is. The game ends as soon as an unbroken route leads from start to end.",
       howScore: (n) => `Score: <b>0</b> a shortest route in order, <b>+0</b> a shortest route in another order, <b>+1</b>, <b>+2</b>… for each extra district. A hint adds +1. You get ${n} more guesses than the shortest route needs.`,
       doneHead: "Done! Score",
+      perfectHead: "Done!",
       lostHead: "Out of guesses",
-      perfect: "perfect: a shortest route, in order",
+      perfect: "A shortest route, in order.",
       otherOrder: "a shortest route, in another order",
       extra: (n) => `${n} extra district${n === 1 ? "" : "s"}`,
       lostDesc: "The route stayed unfinished.",
@@ -432,6 +434,8 @@
     $("how").hidden = g.length > 0 || game.over;
     $("play").hidden = game.over;
     $("result").hidden = !game.over;
+    // Finished: only start → end, the result and Nová hra (see #panel.over in style.css).
+    $("panel").classList.toggle("over", game.over);
     if (game.over) renderResult(hints);
 
     // Map labels: start, end, guesses (and on a loss the revealed route).
@@ -455,6 +459,9 @@
     }).join('<span class="to">→</span>');
   }
 
+  // Shown instead of the score for a perfect game (a shortest route, in order, no hints).
+  const TROPHY = '<svg class="trophy" viewBox="0 0 24 24" width="48" height="48" role="img" aria-label="0"><path fill-rule="evenodd" clip-rule="evenodd" d="M5 3C5 2.44772 5.44772 2 6 2H18C18.5523 2 19 2.44772 19 3V4H20.5C21.6046 4 22.5 4.89543 22.5 6V7.5C22.5 9.70914 20.7091 11.5 18.5 11.5H18.3264C17.3395 13.5774 15.3595 15.0916 13 15.4291V16.5H16C17.1046 16.5 18 17.3954 18 18.5V20C18 21.1046 17.1046 22 16 22H8C6.89543 22 6 21.1046 6 20V18.5C6 17.3954 6.89543 16.5 8 16.5H11V15.4291C8.64045 15.0916 6.6605 13.5774 5.67363 11.5H5.5C3.29086 11.5 1.5 9.70914 1.5 7.5V6C1.5 4.89543 2.39543 4 3.5 4H5V3ZM12 13.5C14.7614 13.5 17 11.2614 17 8.5V4H7V8.5C7 11.2614 9.23858 13.5 12 13.5ZM8 18.5V20H16V18.5H8ZM5 6H3.5V7.5C3.5 8.45491 4.16922 9.25351 5.06425 9.45239C5.02188 9.14097 5 8.82304 5 8.5V6ZM20.5 6H19V8.5C19 8.82304 18.9781 9.14097 18.9358 9.45239C19.8308 9.25351 20.5 8.45491 20.5 7.5V6Z"/></svg>';
+
   function renderResult(hints) {
     const S = sets[setKey];
     const g = game.guesses;
@@ -463,6 +470,7 @@
     $("stat-guesses-l").textContent = T.statGuesses(g.length);
     $("stat-hints").textContent = hints;
     $("stat-hints-l").textContent = T.statHints(hints);
+    $("score-card").classList.remove("perfect");
 
     if (!game.won) {
       $("result-head").textContent = T.lostHead;
@@ -479,8 +487,10 @@
     const chain = [game.start, ...g.map((x) => x.i), game.end];
     const inOrder = chain.every((v, k) => k === 0 || S.nb[chain[k - 1]].includes(v));
     const perfect = extra === 0 && inOrder;
-    $("result-head").textContent = T.doneHead;
-    $("score").textContent = perfect ? "0" : `+${extra}`;
+    $("result-head").textContent = perfect ? T.perfectHead : T.doneHead;
+    if (perfect) $("score").innerHTML = TROPHY;
+    else $("score").textContent = `+${extra}`;
+    $("score-card").classList.toggle("perfect", perfect);
     $("score-desc").textContent = perfect ? T.perfect : extra === 0 ? T.otherOrder : T.extra(extra);
     $("path-head").textContent = T.yourPath;
     $("path").innerHTML = chips(game.route);
@@ -667,7 +677,7 @@
       x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]);
     }
     const padding = isPhone()
-      ? { top: document.body.classList.contains("typing") ? 20 : 60, left: 20, right: 20,
+      ? { top: document.body.classList.contains("typing") ? 20 : 90, left: 20, right: 20,
           bottom: Math.max(0, map.getContainer().getBoundingClientRect().bottom - $sidebar.getBoundingClientRect().top) + 20 }
       : { top: 40, bottom: 40, right: 60, left: $sidebar.getBoundingClientRect().right + 40 };
     map.fitBounds([[x0, y0], [x1, y1]], { padding, maxZoom: 14, duration: 600 });

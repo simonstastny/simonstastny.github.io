@@ -56,12 +56,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 }
 #panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 0 1 auto; }
 
-#brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
-/* assets/logo.svg (assets/logo-dark.svg in dark mode), sized by its width. */
-#logo { display: block; margin: 0 2px; flex: 0 1 auto; min-width: 0; }
-#logo img { display: block; width: 150px; max-width: 100%; height: auto; }
+/* assets/logo.webp, as wide as the panel; the language switch sits over its corner. */
+/* No gap below: the logo's map edge sits right on the panel (the image has no empty rows at the bottom). */
+#brand { position: relative; flex: none; margin-bottom: -10px; }
+#logo { display: block; width: 100%; height: auto; }
 #lang {
-  pointer-events: auto; display: flex; flex: none;
+  position: absolute; top: 4px; right: 4px; z-index: 1;
+  pointer-events: auto; display: flex;
   background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 2px;
 }
 #lang button {
@@ -76,16 +77,17 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; font-size: 13px; }
 .seg label { position: relative; cursor: pointer; user-select: none; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
-.seg span { display: flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 999px; color: var(--muted); }
+.seg span { display: flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
 .seg label:hover span { color: var(--text); }
 .seg input:checked + span { background: var(--accent); color: #fff; }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-.icon-btn {
-  margin-left: auto; flex: none; width: 30px; height: 30px; padding: 0; border-radius: 999px;
+/* Icon and text, as tall as the toggle next to it: 22px + 2 × 2px padding + 2 × 1px border. */
+.text-btn {
+  margin-left: auto; flex: none; height: 28px; padding: 0 9px 0 7px; border-radius: 999px;
   border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center; gap: 5px; font: inherit; font-size: 13px; white-space: nowrap;
 }
-.icon-btn:hover { color: var(--text); border-color: var(--muted); }
+.text-btn:hover { color: var(--text); border-color: var(--muted); }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Start → end chips, the task line and the clock. */
@@ -98,13 +100,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .clock svg { color: var(--muted); }
 
 /* Pastel chips, dots and bar segments, outlined in the full colour. */
-.chip { padding: 3px 9px; border-radius: 6px; font-weight: 700; color: var(--on-pastel); }
+/* Chips are flat (no outline): start/end light grey, on a shortest route mint. */
+.chip { padding: 3px 9px; border-radius: 6px; font-weight: 700; color: var(--on-pastel); background: var(--f); }
+.chip.c-se { --f: #f0f0f0; }
+.chip.c-0 { --f: #CCEEDD; }
 .c-se { --f: var(--se); --l: var(--se-line); }
 .c-0 { --f: var(--d0); --l: var(--d0-line); }
 .c-1 { --f: var(--d1); --l: var(--d1-line); }
 .c-2 { --f: var(--d2); --l: var(--d2-line); }
 .c-3 { --f: var(--d3); --l: var(--d3-line); }
-.chip, .dot, #bar i { background: var(--f); box-shadow: inset 0 0 0 1px var(--l); }
+.dot { background: var(--f); box-shadow: inset 0 0 0 1px var(--l); }
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
 
 /* The guess box: one bordered row like pragrep's search row, with suggestions below. */
@@ -138,13 +143,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .msg:empty { display: none; }
 
 /* Attempts, the attempt bar and the hint button. */
-.meta { display: flex; align-items: center; gap: 8px; margin: 0 2px; font-size: 13px; }
+.meta { display: flex; align-items: center; gap: 8px; margin: 8px 2px 0; font-size: 13px; }
 #attempts { white-space: nowrap; }
 #attempts b { color: var(--text); font-weight: 600; }
-/* One segment per allowed guess; they shrink when there are many. */
-#bar { flex: 0 1 auto; min-width: 0; display: flex; gap: 3px; }
-#bar i { flex: 0 1 12px; min-width: 4px; height: 6px; border-radius: 3px; }
-#bar i:not([class]) { --f: var(--soft); --l: var(--border); } /* unused; used ones have a c-* colour */
+/* One dot per allowed guess: used ones filled in their colour, the rest empty rings. */
+#bar { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; }
+#bar i { flex: 0 1 11px; min-width: 7px; aspect-ratio: 1; border-radius: 50%; background: var(--l); } /* shrink, still round, when there are many */
+#bar i:not([class]) { background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
 .hint-btn {
   margin-left: auto; display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px;
   border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text);
@@ -162,11 +167,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #guesses .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #guesses .det { font-size: 12px; color: var(--muted); }
 
+/* Finished: no district-set row, start → end with the clock, or guess list
+   (the route and the time are in the result); Nová hra comes last. */
+#panel.over .set-row, #panel.over .route, #panel.over #guesses { display: none; }
+
 /* Result: score card, path, new game. */
 #result { display: flex; flex-direction: column; gap: 12px; }
 .score-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 12px; border-radius: 8px; background: var(--soft); text-align: center; }
 .score-card > .muted { font-size: 13px; }
 .score { font: 700 52px/1 ui-monospace, Menlo, monospace; }
+/* Perfect game: a mint card with a trophy instead of the "0" (the same colours in dark mode). */
+.score-card.perfect { background: #CCEEDD; color: #303A43; }
+.score-card.perfect .muted { color: #3f6b55; }
+.score .trophy { display: block; margin: 2px 0; fill: currentColor; stroke: none; color: #278459; }
 .stats { display: flex; gap: 18px; margin-top: 10px; }
 .stats > div { display: flex; flex-direction: column; align-items: center; }
 .stats .num { font: 600 20px/1.1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
@@ -217,8 +230,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   /* Folded: only start → end and the clock (or the final time). */
   body.collapsed #panel > :not(.route), body.collapsed #how { display: none; }
   body.collapsed #panel { padding-bottom: 0; }
-  #brand { position: fixed; top: 10px; left: 10px; right: 58px; pointer-events: none; }
-  #logo img { width: 110px; }
+  /* Folded after a game: start → end and the final time come back, or the sheet would be empty. */
+  body.collapsed #panel.over .route { display: flex; }
+  #brand { position: fixed; top: 8px; left: 8px; width: min(220px, calc(100vw - 66px)); pointer-events: none; }
   #panel, .box { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 10px; }
   .box { border-top: 1px solid var(--border); padding-top: 10px; }
   .guess-row { height: 44px; }

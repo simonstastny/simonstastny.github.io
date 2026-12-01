@@ -21,12 +21,8 @@
             title="Sbalit / rozbalit panel" aria-label="Sbalit / rozbalit panel"
             data-i18n-title="sheetToggle" data-i18n-label="sheetToggle"><span></span></button>
     <header id="brand">
-      <!-- The logo's letters are coloured like a finished route; the dark
-           variant only lightens the grey "p", "l" and "e". -->
-      <picture id="logo">
-        <source srcset="assets/logo-dark.svg" media="(prefers-color-scheme: dark)">
-        <img src="assets/logo.svg" alt="praggle" width="1710" height="560">
-      </picture>
+      <!-- As wide as the panel below it; the language switch sits on top of its corner. -->
+      <img id="logo" src="assets/logo.webp" alt="praggle" width="1200" height="382">
       <div id="lang" role="group" aria-label="Jazyk" data-i18n-label="langGroup">
         <button type="button" data-lang="cs" lang="cs" title="Čeština">CS</button>
         <button type="button" data-lang="en" lang="en" title="English">EN</button>
@@ -40,8 +36,9 @@
           <label><input type="radio" name="set" value="ku" checked><span data-i18n="setKu">Katastrální území</span></label>
           <label><input type="radio" name="set" value="mc"><span data-i18n="setMc">Městské části</span></label>
         </div>
-        <button id="new-game" type="button" class="icon-btn" title="Nová hra" aria-label="Nová hra" data-i18n-title="newGame" data-i18n-label="newGame">
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        <button id="new-game" type="button" class="text-btn">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          <span data-i18n="newGame">Nová hra</span>
         </button>
       </div>
 
@@ -81,14 +78,14 @@
           <div id="bar" aria-hidden="true"></div>
           <button id="hint" type="button" class="hint-btn">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
-            <span data-i18n="hint">Nápověda</span> <span class="muted">+1</span>
+            <span data-i18n="hint">Nápověda</span>
           </button>
         </div>
       </div>
 
       <!-- When finished (or out of attempts): score, time, the path, new game. -->
       <div id="result" hidden>
-        <div class="score-card">
+        <div id="score-card" class="score-card">
           <div id="result-head" class="muted"></div>
           <div id="score" class="score"></div>
           <div id="score-desc" class="muted"></div>
