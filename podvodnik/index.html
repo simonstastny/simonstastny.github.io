@@ -114,9 +114,11 @@ h1,h2,h3{
   outline:none;
 }
 .wordmark-logo{
-  width:44px;
+  width:26px;
   height:20px;
   flex:0 0 auto;
+  /* the rays make the drawing top-heavy: lift it so the eye's widest line sits on the cap-height centre of the wordmark */
+  transform:translateY(-3.2px);
 }
 .wordmark:hover{
   opacity:.7;
@@ -785,7 +787,7 @@ function shuffle(array){ for(let index=array.length-1;index>0;index--){const swa
 /* ============ VIEWS ============ */
 function topbar(rightHtml){
   return `<div class="topbar">
-    <div class="wordmark" data-action="wordmark" role="button" tabindex="0" title="Podvodník"><svg class="wordmark-logo" viewBox="0 0 44 20" width="44" height="20"><rect x="0" y="0" width="20" height="20" fill="#111111" rx="2"/><text x="10" y="9" font-size="9.6" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="central">:-)</text><rect x="24" y="0" width="20" height="20" fill="#c04a24" rx="2"/><text x="34" y="9" font-size="9.6" font-weight="bold" fill="white" text-anchor="middle" dominant-baseline="central">:-(</text></svg> Podvodník</div>
+    <div class="wordmark" data-action="wordmark" role="button" tabindex="0" title="Podvodník"><svg class="wordmark-logo" viewBox="350 60 960 730" width="26" height="20" aria-hidden="true"><g fill="#c04a24" stroke="#c04a24" stroke-width="16" stroke-linejoin="round"><path d="M782 72H886L864 286H806Z"/><path d="M572 174L650 134L728 294L676 316Z"/><path d="M1100 174L1022 134L944 294L996 316Z"/></g><path fill="#111111" fill-rule="evenodd" d="M355 555C520 380 680 328 830 328C980 328 1140 380 1303 550C1140 720 980 785 825 785C670 785 520 720 355 555ZM448 553C580 430 700 400 830 400C960 400 1080 430 1210 550C1080 670 960 712 828 712C700 712 580 670 448 553Z"/><circle cx="830" cy="528" r="152" fill="#111111"/><circle cx="899" cy="471" r="38" fill="#efe9da"/></svg> Podvodník</div>
     ${rightHtml||''}
   </div>`;
 }
