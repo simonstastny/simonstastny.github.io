@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A little route across three uneven districts: start, one on the way, end. -->
+  <path d="M4 40 L14 30 L28 36 L26 58 L8 58 Z" fill="#b9bbc3" stroke="#2b2c31" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M14 30 L22 14 L40 18 L44 38 L28 36 Z" fill="#a8dcc0" stroke="#2FA36B" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M40 18 L56 6 L60 30 L44 38 Z" fill="#b9bbc3" stroke="#2b2c31" stroke-width="3" stroke-linejoin="round"/>
+</svg>
