@@ -1,6 +1,24 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "static", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8732"], "port": 8732 }
+    {
+      "name": "static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8732"
+      ],
+      "port": 8732
+    },
+    {
+      "name": "horni-dolni",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "horni-dolni/serve.py",
+        "8769"
+      ],
+      "port": 8769
+    }
   ]
 }

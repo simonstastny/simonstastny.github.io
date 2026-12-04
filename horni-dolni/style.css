@@ -1,0 +1,212 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f3;        /* map base */
+  --panel: rgba(255, 255, 255, 0.96);
+  --panel-solid: #ffffff;
+  --text: #303A43;
+  --muted: #6b6f76;
+  --border: #d9d8d4;
+  --soft: #f4f2ee;
+  --accent: #e4572e;
+  --cyan: #00B8D9;
+  --good: #278459;
+  --good-bg: #CCEEDD;
+  --meh: #a87a1a;
+  --error: #c62828;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15161a;
+    --panel: rgba(30, 31, 36, 0.96);
+    --panel-solid: #1e1f24;
+    --text: #ececef;
+    --muted: #9a9aa2;
+    --border: #3a3b42;
+    --soft: #27282e;
+    --accent: #ff7a50;
+    --good: #6fd3a0;
+    --good-bg: #1f3a2d;
+    --meh: #e8c070;
+    --error: #ff6b6b;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#map { position: absolute; inset: 0; }
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.caps { font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+
+/* Logo, game panel and "Jak hrát", stacked on the left. */
+#sidebar {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  display: flex; flex-direction: column; gap: 10px;
+  pointer-events: none;
+}
+#panel, .box {
+  pointer-events: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+  padding: 12px;
+}
+/* The game panel keeps its height; on a short window the "Jak hrát" box below shrinks and scrolls. */
+#panel { display: flex; flex-direction: column; gap: 12px; flex: none; }
+
+/* assets/logo.webp (transparent), about half the panel width; the
+   language switch sits at the panel's top-right corner beside it. */
+#brand { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; padding: 0 2px; }
+#logo { display: block; width: 53%; height: auto; }
+#lang {
+  pointer-events: auto; display: flex; align-self: flex-start;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 2px;
+}
+#lang button {
+  padding: 2px 8px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  color: var(--muted); font: 600 11px/1.4 system-ui, sans-serif; letter-spacing: 0.04em;
+}
+#lang button:hover { color: var(--text); }
+#lang button[aria-pressed="true"] { background: var(--accent); color: #fff; cursor: default; }
+
+/* Obce | Ulice: the question set. */
+.seg { display: flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; font-size: 13px; }
+.seg label { flex: 1; position: relative; cursor: pointer; user-select: none; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
+.seg label:hover span { color: var(--text); }
+.seg input:checked + span { background: var(--accent); color: #fff; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Question number, round dots and the running score. */
+.top-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.progress { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#dots { display: flex; gap: 4px; }
+#dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
+#dots i.now { box-shadow: inset 0 0 0 2px var(--accent); }
+#dots i.best { background: var(--good); box-shadow: none; }
+#dots i.part { background: var(--meh); box-shadow: none; }
+.total { margin-left: auto; white-space: nowrap; }
+#total { font: 700 20px/1 ui-monospace, Menlo, monospace; }
+
+/* The question. */
+#play { display: flex; flex-direction: column; gap: 8px; }
+#intro { margin: 0; font-size: 14px; line-height: 1.45; }
+#intro:empty { display: none; }
+#prompt { margin: 0 0 4px; font-size: 17px; line-height: 1.3; font-weight: 700; }
+
+/* Options: a big button each, in its map colour. After the answer a bar
+   behind each one fills in proportion to its matches. */
+#options { display: flex; flex-direction: column; gap: 8px; }
+.opt {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 8px 12px; text-align: left;
+  border: 1px solid var(--border); border-left: 5px solid var(--g); border-radius: 8px;
+  background: var(--panel-solid); color: var(--text); font: inherit; cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.opt:hover:not(:disabled) { border-color: var(--g); transform: translateX(2px); }
+.opt:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; }
+.opt:disabled { cursor: default; }
+.opt > :not(.fill) { position: relative; }
+.opt .fill {
+  position: absolute; inset: 0 auto 0 0; width: 0;
+  background: color-mix(in srgb, var(--g) 18%, transparent);
+}
+.opt .key {
+  flex: none; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center;
+  font: 600 11px/1 ui-monospace, Menlo, monospace; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border);
+}
+.pat { font: 600 17px/1.2 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+.sp { opacity: 0.4; font-weight: 400; }
+.opt .res { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.opt .cnt { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.opt .pts { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.opt .pts:empty { display: none; }
+#options.answered .key { display: none; }
+#options.answered .opt:not(.picked) { opacity: 0.8; }
+.opt.picked { border-color: var(--g); border-width: 2px 2px 2px 5px; padding: 7px 11px; }
+.opt .tag {
+  position: absolute; top: 0; right: 0; padding: 1px 7px; border-bottom-left-radius: 6px;
+  background: var(--g); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.opt.picked .res { margin-top: 8px; }
+.opt.top .cnt::after { content: " ★"; color: var(--g); }
+
+/* The verdict line and what comes next. */
+#verdict { font-size: 14px; margin: 2px 2px 0; }
+#verdict:empty { display: none; }
+#verdict.good b { color: var(--good); }
+#verdict.meh b { color: var(--meh); }
+#verdict .pat { font-size: 13px; }
+#after { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+#explore { font-size: 12px; color: var(--muted); }
+#explore:hover { color: var(--text); }
+.primary {
+  margin-left: auto; height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+  font: 600 15px/1 system-ui, sans-serif; cursor: pointer;
+}
+.primary:hover { filter: brightness(1.05); }
+.primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Result: total, every round, play again. */
+#result { display: flex; flex-direction: column; gap: 12px; }
+#result .primary { margin-left: 0; }
+.score-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 12px; border-radius: 8px; background: var(--soft); text-align: center; }
+.score-card > .muted { font-size: 13px; }
+.score { font: 700 48px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.score-card.perfect { background: var(--good-bg); }
+.score-card.perfect .score { color: var(--good); }
+#recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#recap li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+#recap .n { width: 16px; color: var(--muted); font-size: 12px; }
+#recap .opts { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+#recap .o { padding: 1px 6px; border-radius: 5px; border-left: 3px solid var(--g); background: var(--soft); opacity: 0.6; }
+#recap .o.picked { opacity: 1; background: color-mix(in srgb, var(--g) 20%, transparent); }
+#recap .o .pat { font-size: 12px; }
+#recap .pts { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--meh); }
+#recap .best .pts { color: var(--good); }
+
+/* "Jak hrát" box. */
+.box { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.box h2 { margin: 0 2px; font-size: 14px; font-weight: 600; }
+.box p { margin: 6px 2px 8px; color: var(--muted); font-size: 13px; }
+.box p b { color: var(--text); }
+.box code { font: 600 12px ui-monospace, Menlo, monospace; color: var(--text); background: var(--soft); padding: 0 3px; border-radius: 3px; }
+.box code.sp { opacity: 1; }
+
+#tooltip {
+  position: absolute; z-index: 3; pointer-events: none;
+  padding: 3px 7px; border-radius: 4px; font-size: 12px;
+  background: var(--panel); border: 1px solid var(--border); color: var(--text);
+  transform: translate(12px, 12px); white-space: nowrap;
+}
+
+/* ---- Phones: the panel becomes a bottom sheet; the logo stays on top. */
+@media (max-width: 640px) {
+  #sidebar {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto;
+    max-height: 60vh; max-height: 60dvh;
+    gap: 0; pointer-events: auto;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--panel-solid);
+    border: 1px solid var(--border); border-bottom: 0; border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.15);
+  }
+  #brand { position: fixed; top: 8px; left: 8px; right: 52px; pointer-events: none; }
+  #logo { width: 120px; }
+  #panel, .box { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 10px; overflow: visible; }
+  #panel { flex-shrink: 0; }
+  .box { border-top: 1px solid var(--border); padding-top: 10px; }
+  body.played #how { display: none; }
+  #prompt { font-size: 16px; }
+  #intro { font-size: 13px; }
+  .opt { min-height: 46px; }
+  .opt .key { display: none; }
+  .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { bottom: var(--sheet-h, 0px); }
+}
