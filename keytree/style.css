@@ -63,29 +63,16 @@ body {
 button, input, textarea { font: inherit; color: inherit; }
 code { font-family: var(--mono); font-size: 0.92em; }
 
-header#top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 20px 6px 20px;
-}
-h1 { margin: 0; line-height: 0; }
-/* The image has generous transparent margins of its own. */
-#logo { height: 50px; width: auto; display: block; }
-@media (prefers-color-scheme: dark) {
-  /* Dark green lettering needs a light backing on the dark theme. */
-  #logo { background: #f6f5f1; border-radius: 8px; padding: 2px 6px; }
-}
-.tagline { margin: 0; color: var(--ink-soft); }
+/* Logo at the right end of the toolbar; the credit line sits right below it. */
+#brand { margin: 0 0 0 auto; line-height: 0; }
+#logo { height: 28px; width: auto; display: block; }
 
 main {
   flex: 1;
   min-height: 460px;  /* below this the page scrolls instead of squeezing the panes */
   display: grid;
-  grid-template-columns: minmax(240px, 30%) 1fr;
-  gap: 14px;
-  padding: 0 20px 20px;
+  grid-template-columns: 1fr;
+  padding: 20px;
 }
 
 section {
@@ -98,29 +85,23 @@ section {
   overflow: hidden;
 }
 
-.pane-head, .pane-foot {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 10px 12px;
-}
-.pane-head label { font-weight: 600; }
 .hint { color: var(--ink-faint); font-size: 12px; }
-.pane-foot { border-top: 1px solid var(--line-soft); align-items: center; flex-wrap: wrap; }
 
+/* Raw tab: the text the tree is built from, filling the panel */
+#raw { display: flex; flex-direction: column; overflow: hidden; }
+#raw[hidden] { display: none; }
 #keys {
   flex: 1;
   min-height: 160px;
   resize: none;
   border: 0;
-  border-top: 1px solid var(--line-soft);
-  padding: 10px 12px;
+  padding: 10px 14px 60px;
   background: transparent;
   font: 12.5px/1.55 var(--mono);
   white-space: pre;
   outline: none;
 }
-#keys.drop { background: var(--accent-soft); }
+#tree-pane.drop { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
 
 button {
   border: 1px solid var(--line);
@@ -155,6 +136,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 .check { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); cursor: pointer; user-select: none; }
 .tree-tools { display: inline-flex; gap: 6px; }
+/* Controls that only make sense on one kind of tab */
+#tree-pane.raw-view .tree-only { display: none; }
+#tree-pane:not(.raw-view) .raw-only { display: none; }
+#tree-pane.raw-view #selected { display: none; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }
@@ -171,13 +156,80 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   max-width: 220px;
 }
 
+.meta-row {
+  display: flex;
+  align-items: baseline;
+  column-gap: 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
 #stats {
+  flex: 1;
+  min-width: 0;
   padding: 6px 14px;
   color: var(--ink-faint);
   font-size: 12px;
-  border-bottom: 1px solid var(--line-soft);
 }
+#credit { flex: none; margin-left: auto; padding: 0 12px; color: var(--ink-faint); }
+#credit .site-credit.flow.inside { padding: 0; text-align: right; opacity: 1; }
 #stats b { color: var(--ink-soft); font-weight: 600; }
+button.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: inherit;
+}
+button.link:hover { background: none; }
+
+button.link.warn { color: var(--key); }
+
+#findings {
+  max-height: 40%;
+  overflow: auto;
+  padding: 4px 14px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg);
+  font-size: 12.5px;
+}
+#findings[hidden] { display: none; }
+#findings section {
+  /* not the panes' boxed look */
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  padding-top: 8px;
+}
+.f-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.f-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+.f-head .hint { flex: 1; }
+.f-head button { padding: 1px 8px; font-size: 12px; }
+#findings ul { list-style: none; margin: 0; padding: 0; }
+#findings li { display: flex; gap: 10px; align-items: baseline; padding: 1px 0; white-space: nowrap; }
+#findings .ln { color: var(--ink-faint); min-width: 64px; font-variant-numeric: tabular-nums; }
+#findings .key {
+  border: 0;
+  padding: 1px 4px;
+  margin-left: -4px;
+  background: none;
+  font: 12.5px/1.4 var(--mono);
+  color: var(--ink);
+  text-align: left;
+}
+#findings .key:hover { background: var(--hover); color: var(--accent); }
+#findings .note { color: var(--ink-faint); }
+
+/* Whitespace and empty parts made visible inside keys */
+.ws {
+  color: var(--miss);
+  background: color-mix(in srgb, var(--miss) 14%, transparent);
+  border-radius: 2px;
+  padding: 0 1px;
+  font-weight: 600;
+}
 
 .view { flex: 1; min-height: 0; overflow: auto; }
 .view[hidden] { display: none; }
@@ -298,7 +350,20 @@ mark { background: var(--hit); color: inherit; border-radius: 2px; }
   max-height: 40%;
   overflow: auto;
 }
-.sel-head { display: flex; align-items: center; gap: 10px; }
+.sel-head { display: flex; align-items: center; gap: 6px; }
+.icon-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+}
+.icon-btn:hover { color: var(--accent); background: var(--hover); }
+.icon-btn.done { color: var(--accent); }
 #selected-tr {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -314,9 +379,6 @@ mark { background: var(--hit); color: inherit; border-radius: 2px; }
 #selected-path { flex: 1; overflow-x: auto; white-space: nowrap; }
 
 @media (max-width: 760px) {
-  header#top { padding: 8px 16px 6px 20px; }
-  main { grid-template-columns: 1fr; grid-template-rows: 200px minmax(420px, 1fr); padding: 0 16px 16px; }
-  #keys { min-height: 60px; }
+  main { padding: 16px; min-height: calc(100vh - 32px); }
   body { height: auto; min-height: 100%; }
-  .tagline { display: none; }
 }

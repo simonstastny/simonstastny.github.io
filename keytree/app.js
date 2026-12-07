@@ -41,8 +41,9 @@
 
   const $ = (id) => document.getElementById(id);
   const els = {
-    keys: $('keys'), file: $('file'), search: $('search'), compact: $('compact'),
-    stats: $('stats'), outline: $('outline'),
+    keys: $('keys'), search: $('search'),
+    pane: $('tree-pane'), raw: $('raw'),
+    stats: $('stats'), findings: $('findings'), outline: $('outline'),
     map: $('map'), mapHead: $('map-head'), mapScroll: $('map-scroll'), mapCanvas: $('map-canvas'),
     selected: $('selected'), selectedPath: $('selected-path'), selectedTr: $('selected-tr'),
     langTools: $('lang-tools'), lang: $('lang'), missing: $('missing'), hint: $('hint'),
@@ -58,7 +59,6 @@
     query: '',
     lang: -1,             // language picked for coverage, -1 = all of them
     missingOnly: false,   // show only keys untranslated in the picked language(s)
-    compact: true,
     expanded: new Set(),  // paths of open branches
     savedExpanded: null,  // what was open before a filter took over
     selected: null,       // selected path
@@ -67,12 +67,14 @@
 
   // ---------------------------------------------------------------- parsing
 
-  // Returns { keys, langs, values, inputCount, format }.
+  // Returns { keys, langs, values, findings, format }. Keys are taken exactly
+  // as written: nothing is trimmed, lower-cased or merged. Whatever looks off
+  // is reported in findings instead (see findIssues).
   // Accepts a CSV (key column + language columns), plain lines,
   // .properties / "key = value" / "key: value" lines, a JSON array of keys,
   // or a JSON object (nested or flat), which is flattened.
   function parseInput(text) {
-    text = text.replace(/^\uFEFF/, '');
+    text = text.replace(/^﻿/, '');
     const t = text.trim();
     if (t[0] === '{' || t[0] === '[') {
       try {
@@ -80,7 +82,7 @@
         const out = [];
         if (Array.isArray(data)) data.forEach((k) => typeof k === 'string' && out.push(k));
         else flatten(data, '', out);
-        return plain(out.map(clean).filter(Boolean), 'JSON');
+        return collect(out.map((key) => ({ key, line: null })), [], 'JSON');
       } catch (e) { /* not JSON after all */ }
     }
     const first = (t.split(/\r?\n/)[0] || '').trim();
@@ -89,17 +91,16 @@
       const firstCell = parseCSV(first, delim)[0][0].trim();
       if (/^[^\s=:]+$/.test(firstCell)) return fromCSV(parseCSV(text, delim), delim);
     }
+    // One key per line: the key is the line's first word, up to a space or
+    // "=", ":", ",", ";" (so .properties and "key: value" lines work too).
     const out = [];
-    for (const line of text.split(/\r?\n/)) {
+    text.split(/\r?\n/).forEach((line, i) => {
       const s = line.trim();
-      if (!s || /^(#|\/\/|!|;|\[)/.test(s)) continue;
+      if (!s || /^(#|\/\/|!|;|\[)/.test(s)) return;
       const m = s.match(/^["'`]?([^\s"'`=:,;]+)/);
-      if (m) out.push(clean(m[1]));
-    }
-    return plain(out.filter(Boolean), 'lines');
-  }
-  function plain(list, format) {
-    return { keys: [...new Set(list)], langs: [], values: null, inputCount: list.length, format };
+      if (m) out.push({ key: m[1], line: i + 1 });
+    });
+    return collect(out, [], 'lines');
   }
   function flatten(obj, prefix, out) {
     for (const k of Object.keys(obj)) {
@@ -108,9 +109,6 @@
       if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) flatten(v, p, out);
       else out.push(p);
     }
-  }
-  function clean(k) {
-    return k.split('.').filter(Boolean).join('.');
   }
 
   // The delimiter that splits the first line most, outside quotes.
@@ -128,28 +126,35 @@
   }
 
   // RFC 4180: quoted fields may hold the delimiter, newlines and "" for a quote.
+  // Each row remembers the line it starts on (row.line), for the findings.
   function parseCSV(text, d) {
     const rows = [];
-    let row = [], field = '', q = false;
+    let row = [], field = '', q = false, line = 1, rowStart = 1;
+    const end = () => { row.push(field); row.line = rowStart; rows.push(row); row = []; field = ''; };
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       if (q) {
         if (ch === '"') {
           if (text[i + 1] === '"') { field += '"'; i++; } else q = false;
-        } else field += ch;
+        } else {
+          if (ch === '\n') line++;
+          field += ch;
+        }
       } else if (ch === '"' && field === '') q = true;
       else if (ch === d) { row.push(field); field = ''; }
       else if (ch === '\n' || ch === '\r') {
         if (ch === '\r' && text[i + 1] === '\n') i++;
-        row.push(field); rows.push(row); row = []; field = '';
+        end();
+        rowStart = ++line;
       } else field += ch;
     }
-    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    if (field !== '' || row.length) end();
     return rows.filter((r) => r.some((c) => c.trim() !== ''));
   }
 
   function fromCSV(rows, delim) {
-    if (!rows.length) return plain([], 'CSV');
+    const format = 'CSV' + (delim === '\t' ? ' (tab-separated)' : delim === ',' ? '' : ` (${delim}-separated)`);
+    if (!rows.length) return collect([], [], format);
     const head = rows[0].map((c) => c.trim());
     let keyCol = head.findIndex((c) => KEY_COL.test(c));
     // A header row either names its key column or doesn't look like a key
@@ -165,24 +170,59 @@
       if (hasHeader && META_COL.test(name)) continue;
       langCols.push({ c, name });
     }
-    const values = new Map();
-    let inputCount = 0;
+    const entries = [];
     for (const r of rows.slice(hasHeader ? 1 : 0)) {
-      const key = clean((r[keyCol] || '').trim());
-      if (!key) continue;
-      inputCount++;
-      const vals = langCols.map(({ c }) => (r[c] || '').trim());
-      const had = values.get(key);
-      if (had) vals.forEach((v, i) => { if (v && !had[i]) had[i] = v; });
-      else values.set(key, vals);
+      const key = r[keyCol] || '';
+      if (!key.trim()) continue;  // a row without a key
+      entries.push({ key, line: r.line, vals: langCols.map(({ c }) => (r[c] || '').trim()) });
     }
-    return {
-      keys: [...values.keys()],
-      langs: langCols.map((l) => l.name),
-      values,
-      inputCount,
-      format: 'CSV' + (delim === '\t' ? ' (tab-separated)' : delim === ',' ? '' : ` (${delim}-separated)`),
-    };
+    return collect(entries, langCols.map((l) => l.name), format);
+  }
+
+  // Entries in file order → the distinct keys, their translations, findings.
+  // A key written twice is still one key in the tree; its first row's
+  // translations count and the repeat is listed under findings.
+  function collect(entries, langs, format) {
+    const first = new Map();     // key → its first entry
+    const values = langs.length ? new Map() : null;
+    const repeats = [];
+    for (const e of entries) {
+      if (first.has(e.key)) { repeats.push({ key: e.key, line: e.line, first: first.get(e.key).line }); continue; }
+      first.set(e.key, e);
+      if (values) values.set(e.key, e.vals);
+    }
+    const keys = [...first.keys()];
+    return { keys, langs, values, format, findings: findIssues(keys, first, repeats) };
+  }
+
+  // Keys worth a second look. Each finding: { key, line, note? }.
+  function findIssues(keys, first, repeats) {
+    const line = (k) => first.get(k).line;
+    const whitespace = keys.filter((k) => /\s/.test(k)).map((k) => ({ key: k, line: line(k) }));
+    const byLower = new Map();
+    for (const k of keys) {
+      const l = k.toLowerCase();
+      if (!byLower.has(l)) byLower.set(l, []);
+      byLower.get(l).push(k);
+    }
+    const casing = [];
+    for (const group of byLower.values()) {
+      if (group.length < 2) continue;
+      group.forEach((k) => casing.push({
+        key: k, line: line(k),
+        note: 'same as ' + group.filter((o) => o !== k).join(', '),
+      }));
+    }
+    const caps = keys.filter((k) => /\p{Lu}/u.test(k) && !/\p{Ll}/u.test(k)).map((k) => ({ key: k, line: line(k) }));
+    const single = keys.filter((k) => !k.includes('.')).map((k) => ({ key: k, line: line(k) }));
+    const repeated = repeats.map((r) => ({ key: r.key, line: r.line, note: r.first ? `first on line ${r.first}` : 'listed twice' }));
+    return [
+      { id: 'whitespace', title: 'Keys containing whitespace', hint: 'Spaces, tabs or line breaks anywhere in the key, leading and trailing included. Shown as ␣, → and ↵.', items: whitespace },
+      { id: 'casing', title: 'Keys that differ only in letter case', hint: 'Identical once lower-cased.', items: casing },
+      { id: 'caps', title: 'ALL.CAPS keys', hint: 'Every letter in the key is upper-case.', items: caps },
+      { id: 'single', title: 'Single-word keys', hint: 'No period, so they sit directly under “all keys”.', items: single },
+      { id: 'repeated', title: 'Keys written more than once', hint: 'Exactly the same key on another row. The tree shows it once, with the first row’s translations.', items: repeated },
+    ];
   }
 
   function translated(key, li) {
@@ -207,7 +247,7 @@
       for (const part of key.split('.')) {
         let child = node.children.get(part);
         if (!child) {
-          child = makeNode(part, node.path ? node.path + '.' + part : part, node);
+          child = makeNode(part, node === root ? part : node.path + '.' + part, node);
           node.children.set(part, child);
         }
         node = child;
@@ -236,16 +276,14 @@
     return node.sorted;
   }
 
-  // Children as shown: in compact mode a chain of single-child, non-key nodes
-  // folds into one row labelled "a.b.c"; the row stands for the chain's end.
+  // Children as shown: a chain of single-child, non-key nodes folds into one
+  // row labelled "a.b.c"; the row stands for the chain's end.
   function shownChildren(node) {
     return kids(node).map((c) => {
       let label = c.name;
-      if (state.compact) {
-        while (!c.isKey && c.children.size === 1) {
-          c = c.children.values().next().value;
-          label += '.' + c.name;
-        }
+      while (!c.isKey && c.children.size === 1) {
+        c = c.children.values().next().value;
+        label += '.' + c.name;
       }
       return { node: c, label };
     });
@@ -269,7 +307,7 @@
       if (n.isKey && n.children.size) conflicts++;
       for (const c of n.children.values()) walk(c, d + 1);
     })(root, 0);
-    return { keys: data.keys.length, dupes: data.inputCount - data.keys.length, nodes, maxDepth, conflicts, top: root.children.size };
+    return { keys: data.keys.length, nodes, maxDepth, conflicts, top: root.children.size };
   }
 
   // Whole percent, rounded down, so 99.6 % doesn't claim to be done.
@@ -287,9 +325,11 @@
     state.langs = data.langs;
     state.values = data.values;
     state.format = data.format;
+    state.findings = data.findings;
     if (langsChanged) state.lang = -1;
     state.fullTree = buildTree(state.keys);
     state.stats = computeStats(state.fullTree, data);
+    renderFindings();
     renderLangTools();
     applyFilter();
   }
@@ -335,7 +375,8 @@
 
   function renderTree() {
     if (state.view === 'map') renderMap();
-    else renderOutline();
+    else if (state.view === 'outline') renderOutline();
+    // The raw tab is the text box itself: nothing to draw.
   }
 
   function renderLangTools() {
@@ -366,7 +407,12 @@
         state.langs.map((l, i) => `${esc(l)} <b>${pct(root.tr[i], root.count)} %</b>`).join(', '));
     }
     if (s.conflicts) parts.push(`<b>${s.conflicts}</b> ${s.conflicts === 1 ? 'key is' : 'keys are'} also a prefix <span title="Such keys can't be written as nested JSON">(marked KEY)</span>`);
-    if (s.dupes) parts.push(`${fmt(s.dupes)} duplicate${s.dupes === 1 ? '' : 's'} merged`);
+    const found = (state.findings || []).filter((f) => f.items.length);
+    if (found.length) {
+      const n = found.reduce((a, f) => a + f.items.length, 0);
+      parts.push(`<button type="button" class="link warn" id="findings-btn" aria-expanded="${!els.findings.hidden}">` +
+        `${fmt(n)} finding${n === 1 ? '' : 's'}</button>`);
+    }
     if (state.query.trim() || state.missingOnly) parts.unshift(`<b>${fmt(state.tree.count)}</b> shown`);
     els.stats.innerHTML = parts.join(' · ');
   }
@@ -554,15 +600,22 @@
         for (let j = Math.max(i, start); j < i + q.length; j++) if (j - start < label.length) marks[j - start] = true;
       }
     }
+    if (!label) return EMPTY_SEG;
     let html = '', inMark = false;
     for (let i = 0; i < label.length; i++) {
       if (marks[i] !== inMark) { html += marks[i] ? '<mark>' : '</mark>'; inMark = marks[i]; }
       const ch = label[i];
-      html += ch === '.' ? '<span class="dot">.</span>' : esc(ch);
+      if (ch === '.') {
+        // An empty part ("a..b", a leading or trailing dot) shows as ∅.
+        if (i === 0 || label[i - 1] === '.') html += EMPTY_SEG;
+        html += '<span class="dot">.</span>';
+        if (i === label.length - 1) html += EMPTY_SEG;
+      } else html += showSpaces(ch);
     }
     if (inMark) html += '</mark>';
     return html;
   }
+  const EMPTY_SEG = '<span class="ws" title="empty part between dots">∅</span>';
 
   // ---------------------------------------------------------------- map (icicle)
 
@@ -601,12 +654,7 @@
       return h;
     })(root, 0);
     const W = els.mapScroll.clientWidth;
-    const rootW = 96;
-    const colW = Math.min(360, Math.max(150, Math.floor((W - rootW) / Math.max(depth, 1))));
-    const colX = (d) => (d ? rootW + (d - 1) * colW : 0);
     const H = heights.get(root);
-    canvas.style.width = colX(depth) + colW + 'px';
-    canvas.style.height = H + 'px';
 
     const css = getComputedStyle(document.documentElement);
     const L0 = parseFloat(css.getPropertyValue('--map-l'));
@@ -623,6 +671,22 @@
     const complete = (n) => !L ? null
       : li >= 0 ? pct(n.tr[li], n.count)
       : pct(n.tr.reduce((a, b) => a + b, 0), n.count * L);
+
+    // The "all keys" column is as wide as its label and numbers need, so
+    // nothing in it is cut off; the other columns share what is left.
+    const rootP = complete(root);
+    const probe = document.createElement('div');
+    probe.className = 'cell root';
+    probe.style.cssText = 'visibility:hidden;width:auto;overflow:visible';
+    probe.innerHTML = '<span>all keys</span><span class="n">' +
+      esc(rootP == null ? fmt(root.count) : `${fmt(root.count)} · ${rootP} %`) + '</span>';
+    canvas.appendChild(probe);
+    const rootW = Math.max(96, Math.ceil(probe.getBoundingClientRect().width) + 4);
+    probe.remove();
+    const colW = Math.min(360, Math.max(150, Math.floor((W - rootW) / Math.max(depth, 1))));
+    const colX = (d) => (d ? rootW + (d - 1) * colW : 0);
+    canvas.style.width = colX(depth) + colW + 'px';
+    canvas.style.height = H + 'px';
     const frag = document.createDocumentFragment();
 
     function cell(node, label, col, y, h, d, hueV) {
@@ -654,7 +718,7 @@
           div.appendChild(c);
         }
         const l = document.createElement('span');
-        l.textContent = label;
+        l.innerHTML = node === root ? 'all keys' : labelHtml(node.path, label);
         div.appendChild(l);
         if (node.children.size || p != null) {
           const n = document.createElement('span');
@@ -710,6 +774,98 @@
       : 'Click a branch to open the level below it. The number is how many keys it holds.';
   }
 
+  // ---------------------------------------------------------------- findings
+
+  // The list behind "N findings": one section per kind, each key clickable
+  // (opens the tree down to it and selects it), with its line in the input.
+  function renderFindings() {
+    const sections = (state.findings || []).filter((f) => f.items.length);
+    els.findings.textContent = '';
+    if (!sections.length) { els.findings.hidden = true; return; }
+    for (const f of sections) {
+      const sec = document.createElement('section');
+      const head = document.createElement('div');
+      head.className = 'f-head';
+      const h = document.createElement('h3');
+      h.textContent = `${f.title} (${fmt(f.items.length)})`;
+      const hint = document.createElement('span');
+      hint.className = 'hint';
+      hint.textContent = f.hint;
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy';
+      copy.title = 'Copy these keys, one per line';
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(f.items.map((d) => d.key).join('\n') + '\n');
+          copy.textContent = 'Copied';
+        } catch (e) { copy.textContent = 'Copy failed'; }
+        setTimeout(() => (copy.textContent = 'Copy'), 1200);
+      };
+      head.append(h, hint, copy);
+      const ul = document.createElement('ul');
+      for (const d of f.items) {
+        const li = document.createElement('li');
+        const where = document.createElement('span');
+        where.className = 'ln';
+        where.textContent = d.line ? `line ${d.line}` : '';
+        const k = document.createElement('button');
+        k.type = 'button';
+        k.className = 'key';
+        k.innerHTML = showSpaces(d.key);
+        k.title = 'Show in the tree';
+        k.onclick = () => reveal(d.key);
+        li.append(where, k);
+        if (d.note) {
+          const note = document.createElement('span');
+          note.className = 'note';
+          note.textContent = d.note;
+          li.appendChild(note);
+        }
+        ul.appendChild(li);
+      }
+      sec.append(head, ul);
+      els.findings.appendChild(sec);
+    }
+  }
+
+  els.stats.addEventListener('click', (e) => {
+    if (e.target.id !== 'findings-btn') return;
+    els.findings.hidden = !els.findings.hidden;
+    e.target.setAttribute('aria-expanded', String(!els.findings.hidden));
+  });
+
+  // Open every branch on the way to a key, select it and scroll to it.
+  function reveal(path) {
+    const node = findNode(state.tree, path);
+    if (!node) { select(path); return; }  // hidden by the filter
+    for (let n = node.parent; n && n.parent; n = n.parent) state.expanded.add(n.path);
+    state.selected = path;
+    render();
+    if (state.view === 'raw') setView('outline');
+    if (state.view === 'outline') {
+      const row = els.outline.querySelector(`.row[data-path="${cssEsc(path)}"]`);
+      if (row) { row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); }
+    } else {
+      const cell = els.mapCanvas.querySelector('.cell.sel');
+      if (cell) cell.scrollIntoView({ block: 'center', inline: 'center' });
+    }
+  }
+
+  // Whitespace made visible: ␣ for a space, → for a tab, ↵ for a line break,
+  // ◦ for any other kind; an empty part between dots shows as ∅.
+  function showSpaces(text) {
+    let html = '';
+    for (const ch of text) {
+      if (ch === ' ') html += '<span class="ws" title="space">␣</span>';
+      else if (ch === '\t') html += '<span class="ws" title="tab">→</span>';
+      else if (ch === '\n' || ch === '\r') html += '<span class="ws" title="line break">↵</span>';
+      else if (/\s/.test(ch)) html += '<span class="ws" title="whitespace">◦</span>';
+      else html += esc(ch);
+    }
+    return html;
+  }
+
   // ---------------------------------------------------------------- selection
 
   function select(path) {
@@ -725,7 +881,7 @@
     const n = p && findNode(state.fullTree, p);
     if (!n) { els.selected.hidden = true; return; }
     els.selected.hidden = false;
-    els.selectedPath.textContent = p + (n.children.size ? (n.isKey ? '  (key, and prefix of ' : '  (prefix of ') + fmt(n.count - (n.isKey ? 1 : 0)) + ' keys)' : '');
+    els.selectedPath.innerHTML = showSpaces(p) + esc(n.children.size ? (n.isKey ? '  (key, and prefix of ' : '  (prefix of ') + fmt(n.count - (n.isKey ? 1 : 0)) + ' keys)' : '');
     els.selectedTr.textContent = '';
     const vals = n.isKey && state.values && state.values.get(p);
     els.selectedTr.hidden = !vals;
@@ -741,15 +897,20 @@
     }
   }
 
+  // Copy icon next to the selected key; it turns into a tick for a moment.
+  const COPY_ICON = $('copy').innerHTML;
+  const DONE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   $('copy').onclick = async () => {
     const b = $('copy');
     try {
       await navigator.clipboard.writeText(state.selected);
-      b.textContent = 'Copied';
+      b.innerHTML = DONE_ICON;
+      b.classList.add('done');
+      b.title = 'Copied';
     } catch (e) {
-      b.textContent = 'Copy failed';
+      b.title = 'Copy failed';
     }
-    setTimeout(() => (b.textContent = 'Copy'), 1200);
+    setTimeout(() => { b.innerHTML = COPY_ICON; b.classList.remove('done'); b.title = 'Copy key'; }, 1200);
   };
 
   // ---------------------------------------------------------------- helpers
@@ -781,12 +942,6 @@
     applyFilter();
   });
 
-  els.compact.addEventListener('change', () => {
-    state.compact = els.compact.checked;
-    if (state.query.trim() || state.missingOnly) { state.expanded = new Set(); openAll(state.tree, 3000); }
-    renderTree();
-  });
-
   $('expand').onclick = () => { openAll(state.tree, 20000); renderTree(); };
   $('collapse').onclick = () => { state.expanded = new Set(); renderTree(); };
 
@@ -809,18 +964,21 @@
     } catch (e) {
       b.textContent = 'Copy failed';
     }
-    setTimeout(() => (b.textContent = 'Copy all keys'), 1600);
+    setTimeout(() => (b.textContent = 'Copy visible keys'), 1600);
   };
 
-  document.querySelectorAll('[data-view]').forEach((b) => {
-    b.onclick = () => {
-      state.view = b.dataset.view;
-      document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('on', x === b));
-      els.outline.hidden = state.view !== 'outline';
-      els.map.hidden = state.view !== 'map';
-      render();
-    };
-  });
+  // Tabs: Raw (the input text), Outline and Map (the tree drawn from it).
+  function setView(view) {
+    state.view = view;
+    document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('on', x.dataset.view === view));
+    els.raw.hidden = view !== 'raw';
+    els.outline.hidden = view !== 'outline';
+    els.map.hidden = view !== 'map';
+    els.pane.classList.toggle('raw-view', view === 'raw');
+    render();
+    if (view === 'raw') els.keys.focus({ preventScroll: true });
+  }
+  document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
 
   let lastW = 0;
   new ResizeObserver(() => {
@@ -828,20 +986,18 @@
     if (state.view === 'map' && w && w !== lastW) { lastW = w; renderMap(); }
   }).observe(els.mapScroll);
 
-  $('sample').onclick = () => { els.keys.value = SAMPLE; save(); readInput(); };
-  $('clear').onclick = () => { els.keys.value = ''; save(); readInput(); els.keys.focus(); };
-  $('load-file').onclick = () => els.file.click();
-  els.file.onchange = () => { if (els.file.files[0]) readFile(els.file.files[0]); els.file.value = ''; };
 
   function readFile(f) {
     const r = new FileReader();
     r.onload = () => { els.keys.value = String(r.result); save(); readInput(); };
     r.readAsText(f);
   }
-  els.keys.addEventListener('dragover', (e) => { e.preventDefault(); els.keys.classList.add('drop'); });
-  els.keys.addEventListener('dragleave', () => els.keys.classList.remove('drop'));
-  els.keys.addEventListener('drop', (e) => {
-    els.keys.classList.remove('drop');
+  // A file dropped anywhere on the panel replaces the raw text, on any tab.
+  const hasFile = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  els.pane.addEventListener('dragover', (e) => { if (hasFile(e)) { e.preventDefault(); els.pane.classList.add('drop'); } });
+  els.pane.addEventListener('dragleave', (e) => { if (!els.pane.contains(e.relatedTarget)) els.pane.classList.remove('drop'); });
+  els.pane.addEventListener('drop', (e) => {
+    els.pane.classList.remove('drop');
     const f = e.dataTransfer.files[0];
     if (f) { e.preventDefault(); readFile(f); }
   });
