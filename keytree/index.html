@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script async src="/analytics.js"></script>
+  <script defer src="/credit.js" data-place="bottom-right"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Keytree – translation keys as a tree</title>
+  <meta name="description" content="Paste translation keys like common.offer.home.title, or open a CSV of translations, and see them as a tree split on the dots — counts and translation coverage per branch, search.">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="top">
+    <h1><img id="logo" src="assets/logo.webp" alt="Keytree" width="2000" height="667"></h1>
+    <p class="tagline">Translation keys as a tree, split on the dots.</p>
+  </header>
+
+  <main>
+    <section id="input-pane" aria-label="Keys">
+      <div class="pane-head">
+        <label for="keys">Keys</label>
+        <span class="hint" id="hint">one per line, JSON, or a CSV with a column per language</span>
+      </div>
+      <textarea id="keys" spellcheck="false" autocomplete="off" placeholder="common.offer.home.title&#10;common.offer.home.subtitle&#10;…"></textarea>
+      <div class="pane-foot">
+        <button type="button" id="load-file">Open file…</button>
+        <input type="file" id="file" accept=".csv,.tsv,.txt,.json,.properties,text/*,application/json" hidden>
+        <button type="button" id="sample">Sample</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+    </section>
+
+    <section id="tree-pane" aria-label="Tree">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-view="outline" class="on">Outline</button>
+          <button type="button" data-view="map">Map</button>
+        </div>
+        <input type="search" id="search" placeholder="Filter keys…" autocomplete="off" spellcheck="false">
+        <label class="check" title="Join single-child chains like a.b.c into one node">
+          <input type="checkbox" id="compact" checked> Compact chains
+        </label>
+        <span id="lang-tools" hidden>
+          <select id="lang" aria-label="Coverage for language"></select>
+          <label class="check" title="Show only keys that lack a translation in the chosen language (or in any language)">
+            <input type="checkbox" id="missing"> Untranslated only
+          </label>
+        </span>
+        <span class="tree-tools">
+          <button type="button" id="expand">Expand all</button>
+          <button type="button" id="collapse">Collapse</button>
+          <button type="button" id="copy-keys" title="Copy every key the filters leave, one per line, including keys inside closed branches">Copy all keys</button>
+        </span>
+      </div>
+
+      <div id="stats" aria-live="polite"></div>
+
+      <div id="outline" class="view" role="tree"></div>
+      <div id="map" class="view" hidden>
+        <div id="map-head"></div>
+        <div id="map-scroll"><div id="map-canvas"></div></div>
+      </div>
+
+      <div id="selected" hidden>
+        <div class="sel-head">
+          <code id="selected-path"></code>
+          <button type="button" id="copy">Copy</button>
+        </div>
+        <dl id="selected-tr" hidden></dl>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
