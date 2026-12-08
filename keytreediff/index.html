@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script async src="/analytics.js"></script>
+  <script defer src="/credit.js" data-place="flow" data-into="#credit"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Keytreediff – compare translations across environments</title>
+  <meta name="description" content="Open the translation CSVs of up to three environments (prod, stage, test) and see, as a tree of keys split on the dots, where translations differ, are missing or where keys exist in only some environments.">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+
+  <main id="tree-pane">
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" data-view="files">Files</button>
+        <button type="button" data-view="outline" class="on">Outline</button>
+        <button type="button" data-view="map">Map</button>
+      </div>
+      <span class="raw-only hint">Paste a CSV into each environment, open a file, or drop up to three files here (named …prod…, …stage…, …test… to land in the right place).</span>
+      <span id="env-toggles" class="seg tree-only" role="group" aria-label="Environments to compare"></span>
+      <span class="search-box tree-only">
+        <input type="search" id="search" placeholder="Filter keys…" autocomplete="off" spellcheck="false">
+        <button type="button" id="regex" aria-pressed="false" title="Use a regular expression (case ignored)">.*</button>
+      </span>
+      <select id="show" class="tree-only" aria-label="Which keys to show">
+        <option value="all">All keys</option>
+        <option value="diff">Any difference</option>
+        <option value="changed">Changed values</option>
+        <option value="missing">Missing translations</option>
+        <option value="absent">Missing keys</option>
+      </select>
+      <span id="lang-tools" class="tree-only" hidden>
+        <select id="lang" aria-label="Language to compare"></select>
+      </span>
+      <span class="tree-tools tree-only">
+        <button type="button" id="expand">Expand all</button>
+        <button type="button" id="collapse">Collapse all</button>
+        <button type="button" id="copy-keys" title="Copy every key the filters leave, one per line, including keys inside closed branches">Copy visible keys</button>
+      </span>
+      <h1 id="brand"><img id="logo" src="assets/logo.webp?v=1" alt="Keytreediff" width="1872" height="361"></h1>
+    </div>
+
+    <div class="meta-row">
+      <div id="stats" aria-live="polite"></div>
+      <div id="credit"></div>
+    </div>
+    <div id="findings" hidden></div>
+
+    <div id="files" class="view" hidden></div>
+    <div id="outline" class="view" role="tree"></div>
+    <div id="map" class="view" hidden>
+      <div id="map-head"></div>
+      <div id="map-scroll"><div id="map-canvas"></div></div>
+    </div>
+
+    <div id="selected" hidden>
+      <div class="sel-head">
+        <button type="button" id="copy" class="icon-btn" title="Copy key" aria-label="Copy key"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6.5A1.5 1.5 0 0 0 3 11h.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        <code id="selected-path"></code>
+      </div>
+      <table id="selected-tr" hidden></table>
+    </div>
+  </main>
+
+  <script src="app.js?v=8"></script>
+</body>
+</html>
