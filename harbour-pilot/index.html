@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbour pilot</title>
+<meta name="claude:search" content="A 3D ship handling game. You steer a 200 metre container ship between the breakwaters, around a mole and alongside a berth at the container terminal, using engine telegraph, rudder, bow thruster and a stern tug. Thirteen levels and a free trip by tug in three ports: four in a small harbour, from a calm morning to a rough night, four in the real port of Hamburg on the Elbe, with tide, fog, ferries and the Köhlbrand bridge, and five in the real Trondheim with its wharves, cathedral and northern lights, one of them in the tourist boat to Munkholmen. A chart with a predicted track, and scoring. Ship simulator, docking or parking game, made with three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--panel:#efede4;--ink:#17242a;--soft:#55636a;--rule:#c9c5b6;--port:#c3271d;--stbd:#0f7a48;--hull:#e2571f;--hull-ink:#a63a0c;--map:clamp(118px,min(40vw,calc(100vh - 330px)),352px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#7fa9b8;color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#view{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+b,h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px}
+#hud>*{pointer-events:auto}
+#left{position:absolute;left:14px;top:14px;width:min(400px,calc(100% - 42px - var(--map)));display:grid;gap:8px;pointer-events:none}#left .bar{pointer-events:auto}
+/* room for three lines, so the buttons below stay put when the message changes or goes */
+#slot{min-height:109px}#radio.quiet{visibility:hidden}
+#radio{width:fit-content;background:var(--panel);padding:10px 14px 11px;border-radius:4px;pointer-events:none}
+#radio b{display:block;font-size:16px;font-weight:600;color:var(--hull-ink)}
+#radio p{margin:0;line-height:1.35}
+#side{position:absolute;right:14px;top:14px;width:var(--map);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#map{position:relative;width:100%}
+#chart{width:100%;aspect-ratio:1;display:block;border-radius:2px;border:4px solid #f6f1e2;background:#f6f1e2;box-shadow:0 1px 5px #17242a70}
+#chart{cursor:grab;touch-action:none}#chart:active{cursor:grabbing}
+#size,#locate{position:absolute;right:8px;top:8px;width:28px;height:28px;padding:5px;border-radius:3px;background:var(--panel);box-shadow:0 0 0 1px #17242a40}#locate{top:46px}#size:hover,#locate:hover{background:#fff}
+#size::after,#locate::after{content:"";position:absolute;inset:-8px}#locate::after{inset:-2px -8px -8px}#size svg,#locate svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#zoom{position:absolute;left:12px;top:12px;width:28px;border-radius:3px;background:var(--panel);box-shadow:0 0 0 1px #17242a40}
+#zoom button{position:relative;display:block;width:28px;height:28px;padding:5px}#zoom button+button{border-top:1px solid #17242a40}#zoom button:hover:enabled{background:#fff}#zoom button:disabled svg{opacity:.3}
+#zoom button::after{content:"";position:absolute;inset:-8px -8px 0}#zoom button+button::after{inset:0 -8px -8px}#zoom svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.split #zoom{left:16px;top:16px}
+#size .in,.split #size .out{display:none}.split #size .in{display:inline}
+.bar{display:grid;gap:3px;padding:4px;background:var(--panel);border-radius:4px}
+.bar button{position:relative;min-height:36px;padding:0;border-radius:3px;background:#dcd8c9;font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.bar button:hover,.hold:hover,#horn:hover{background:#fff}.bar button.on{background:var(--ink);color:#fff}
+#time{grid-template-columns:minmax(0,2.3fr) repeat(5,minmax(0,1fr))}
+#pause{display:flex;align-items:center;justify-content:center;gap:6px}#pause svg{width:14px;height:14px;fill:currentColor;flex:none}#pause .pl,.paused #pause .ps{display:none}.paused #pause .pl{display:inline}#pause kbd{margin:0}
+.paused #pause{background:var(--hull);color:#1c0d05}
+#views{grid-template-columns:repeat(4,minmax(0,1fr))}#views button{padding:5px 0 6px}#views svg{display:block;width:42px;height:27px;margin:0 auto 3px}#views kbd{position:absolute;right:5px;top:5px;margin:0;font-size:12px}
+#views .h{fill:currentColor}#views .c{fill:var(--hull);opacity:.42}#views .e{fill:var(--hull)}#views .f{fill:none;stroke:currentColor;stroke-width:1.8;opacity:.75}
+/* the map unfolded: a third of the screen, and everything else moves into the other two */
+.split #hud,.split #end{right:33.334vw}.split #side{width:176px}.split #left{width:min(400px,calc(100% - 218px))}
+.split #map{position:fixed;right:0;top:0;width:33.334vw;height:100vh;height:100dvh;box-shadow:-3px 0 14px #17242a80;animation:unfold .5s ease-in-out}
+.split #chart{height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}.split #size,.split #locate{right:16px;top:16px}.split #locate{top:54px}
+@keyframes unfold{0%{clip-path:inset(0 0 calc(100% - var(--map)) calc(100% - var(--map)))}50%{clip-path:inset(0 0 calc(100% - var(--map)) 0)}100%{clip-path:inset(0)}}
+@media(orientation:portrait){.split #hud,.split #end{right:0;top:33.334vh}.split #map{width:100vw;height:33.334vh}}
+
+#console{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(1060px,calc(100% - 28px));background:var(--panel);border-radius:6px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.05fr) 112px;box-shadow:0 5px 0 #b9b4a2}
+#console>section{padding:12px 16px 14px}
+#console>section+section{border-left:1px solid var(--rule)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-size:14px;color:var(--soft)}
+.top b{white-space:nowrap;font-size:20px;line-height:1;font-weight:600;color:var(--ink)}
+#tele{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+#tele button{min-height:50px;padding:0;background:#dcd8c9;border-radius:3px;font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#tele button:hover{background:#fff}
+#tele button.on{background:var(--ink);color:#fff}
+#tele button.on.a{background:var(--port)}#tele button.on.f{background:var(--stbd)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:5px}
+#gauge{position:relative;height:24px;border-radius:3px;overflow:hidden;background:linear-gradient(90deg,#e3b1a8 0 50%,#a9cdb6 50% 100%)}
+#gauge i{position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:var(--ink)}
+#gauge::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#17242a66}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:26px;margin:2px 0 0;background:none;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#b3ae9c;border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:#b3ae9c;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--hull);border:3px solid #fff;box-shadow:0 1px 3px #0006}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--hull);border:3px solid #fff}
+.pair{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 6px;align-items:center;font-size:15px}
+.hold{background:#dcd8c9;border-radius:3px;min-height:38px;font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif;touch-action:none}
+.hold.p.on{background:var(--port);color:#fff}.hold.s.on{background:var(--stbd);color:#fff}
+#horn{display:block;width:100%;height:80px;background:#dcd8c9;border-radius:3px;font:600 18px/1 "Barlow Condensed","Arial Narrow",sans-serif}#horn kbd{margin:0 0 0 7px}#horn.on{background:var(--hull);color:#1c0d05}
+.hold:disabled{opacity:.42;cursor:default}
+kbd{font:500 13px Barlow,sans-serif;opacity:.75;margin:0 5px}
+#read{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);display:flex;gap:4px;width:max-content;max-width:100%}
+#read div{background:#17242ae0;color:#fff;border-radius:4px;padding:5px 14px 6px;text-align:center;font-size:13px;line-height:1.2;white-space:nowrap}
+#read b{display:block;font-size:28px;line-height:1.05;font-weight:600}
+#read .bad{background:var(--port)}#read .good{background:var(--stbd)}
+#windarrow{display:inline-block;width:18px;height:18px;vertical-align:-1px}
+
+#menu,#trip,#end{position:fixed;inset:0;overflow:auto;display:flex}
+#menu,#trip{background:linear-gradient(90deg,#17242acc,#17242a66 48%,#17242a00 78%);color:#fff}
+#menu>div,#trip>div{margin:auto 0;padding:28px clamp(18px,6vw,84px);width:min(1080px,100%)}
+h1{font-weight:700;font-size:clamp(52px,9vw,92px);line-height:.92;margin:0 0 14px;letter-spacing:-.01em}
+#menu p,#trip p{margin:0 0 16px;max-width:66ch;font-size:17px}
+#levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px 14px;margin:0 0 16px}#levels>div{display:grid;gap:6px;align-content:start;grid-auto-rows:auto}#levels h2{margin:0;font-size:21px;font-weight:600;line-height:1.2}#credit{font-size:13px!important;max-width:none!important;opacity:.8;margin:14px 0 0!important}
+#levels button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;text-align:left;background:var(--panel);color:var(--ink);padding:7px 18px 8px;border-radius:4px;min-height:54px}
+#levels div:first-child button:first-of-type{background:var(--hull);color:#1c0d05}
+#levels button.tug{background:var(--hull);color:#1c0d05}
+#levels button:hover:enabled{filter:brightness(1.08)}#levels button:disabled{cursor:progress;opacity:.75}
+#levels b{font-size:23px;line-height:1.1;font-weight:600}#levels span{grid-column:1;font-size:15px}#levels em{grid-column:2;grid-row:1/3;font-style:normal;font-size:15px;text-align:right}
+#keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 24px;margin:0;font-size:15px}
+#keys div{display:flex;gap:10px;justify-content:space-between;border-bottom:1px solid #ffffff40;padding:3px 0}#keys dt{margin:0}#keys dd{margin:0;font-weight:600;white-space:nowrap}
+#trip h1{font-size:clamp(44px,7vw,72px)}#trip h2{margin:0 0 7px;font-size:21px;font-weight:600;line-height:1.2}#trip h3{margin:0 0 5px;font-size:15px;font-weight:500}
+#trip>div{padding-block:22px}#trip section{margin:0 0 17px}.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:6px}.picks+h3{margin-top:9px}#tripBoat{grid-template-columns:repeat(4,minmax(0,1fr))}#tripShore,#tripSea{grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr))}
+.picks button{text-align:left;background:var(--panel);color:var(--ink);padding:8px 13px 9px;border-radius:4px;min-height:44px}.picks b{display:block;font-size:20px;line-height:1.1;font-weight:600}.picks span{display:block;font-size:14px;line-height:1.25;margin-top:2px}
+.picks button:hover:enabled:not([aria-pressed=true]){background:#fff}.picks button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:inset 0 0 0 3px var(--hull)}.picks button:disabled{cursor:default;background:#efede47a}#trip button:focus-visible{outline-color:#fff}
+#tripActs{display:flex;gap:8px;margin-top:4px}#tripActs button{min-height:52px;padding:0 26px;border-radius:4px;background:var(--panel);color:var(--ink);font:600 21px/1 "Barlow Condensed","Arial Narrow",sans-serif}#tripActs #tripGo{background:var(--hull);color:#1c0d05;min-width:190px}
+@media(max-width:700px){#tripBoat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#leavebar{display:none}.paused #leavebar{display:grid}
+#end{background:#17242a80;padding:16px}
+#end>div{margin:auto;background:var(--panel);border-radius:6px;width:min(460px,100%);padding:24px 28px 26px;box-shadow:0 6px 0 #b9b4a2}
+h2{font-size:42px;line-height:1.02;margin:0 0 6px;font-weight:700}#end p{margin:0 0 14px}
+#stars{display:flex;gap:6px;margin-bottom:12px}#stars svg{width:44px;height:44px;fill:#d3cebd}#stars svg.on{fill:var(--hull)}
+#end table{width:100%;border-collapse:collapse;margin-bottom:18px}#end td{border-top:1px solid var(--rule);padding:6px 0}#end td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}#end tr:last-child td{font-size:20px;font-weight:600;border-top:2px solid var(--ink)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{flex:1 1 120px;min-height:48px;border-radius:4px;background:#dcd8c9;font-weight:600}.acts button.main{background:var(--hull);color:#1c0d05}
+#flash{position:fixed;inset:0;background:var(--port);opacity:0;pointer-events:none;transition:opacity .5s}
+
+.snug #console{grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) 82px}.snug #console>section{padding-inline:10px}.snug label kbd{display:none}.snug #tele{gap:2px}.snug #tele button{font-size:14px;letter-spacing:-.01em}
+.narrow #hud{padding:8px}.narrow #left{left:8px;top:8px;width:min(400px,calc(100% - 24px - var(--map)));gap:5px}.narrow #slot{min-height:77px}.narrow #radio{padding:8px 11px;font-size:14px}
+.narrow #side{right:8px;top:8px}
+.narrow .bar{padding:3px;gap:2px}.narrow .bar button{min-height:42px;font-size:15px}.narrow #time{grid-template-columns:repeat(6,minmax(0,1fr))}.narrow #pause span{display:none}.narrow #views svg{width:32px;height:21px}
+.narrow.split #side{width:118px}.narrow.split #left{width:min(400px,calc(100% - 142px))}
+.narrow #console{width:calc(100% - 16px);bottom:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.narrow #console>section{padding:8px 10px 10px}.narrow #console>section:first-of-type{grid-column:1/3;border-bottom:1px solid var(--rule)}.narrow #console>section:nth-of-type(2){border-left:0;padding-bottom:4px}.narrow #console>section:nth-of-type(3){grid-area:2/2/4/3}.narrow #console>section:nth-of-type(4){grid-area:3/1/4/2;border-left:0;padding-top:0}.narrow #console>section:nth-of-type(4) .top{display:none}.narrow #horn{height:44px}
+.narrow .ends,.narrow kbd{display:none}.narrow #tele button{min-height:46px}.narrow .hold{min-height:44px}.narrow .top{margin-bottom:5px}.narrow .top b{font-size:18px}
+.narrow #read div{padding:4px 9px 5px}.narrow #read b{font-size:22px}
+.low #hud{padding:8px}.low #left{left:8px;top:8px;width:min(330px,calc(100% - 24px - var(--map)));gap:4px}.low #slot{min-height:62px}.low #radio{padding:6px 10px 7px;font-size:13px}.low #radio b{font-size:15px;line-height:1.2}.low #side{right:8px;top:8px}
+.low .bar{padding:3px;gap:2px}.low .bar button{min-height:38px}.low #time{grid-template-columns:repeat(6,minmax(0,1fr))}.low #pause span,.low kbd,.low .ends{display:none}.low #views button{padding:3px 0 4px}.low #views svg{width:30px;height:19px;margin-bottom:1px}
+.low #console{width:calc(100% - 16px);bottom:8px;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) 72px}.low #console>section{padding:6px 8px 8px}.low .top{margin-bottom:4px;font-size:13px}.low .top b{font-size:16px}.low .hold{min-height:36px}.low #tele button{min-height:76px}.low #horn{height:76px}
+.low #read{left:auto;right:0;transform:none;bottom:calc(100% + 6px)}.low #read div{padding:3px 9px 4px;font-size:12px}.low #read b{font-size:20px}
+.low.split #left{width:min(330px,calc(100% - 16px))}.low.split #tele button{font-size:13px}.low.split #console{grid-template-columns:minmax(0,1.75fr) minmax(0,.9fr) minmax(0,1.1fr) 60px}.low.split #console>section{padding-inline:6px}
+.narrow #horn kbd,.low #horn kbd{display:inline}
+@media(max-height:499px){.narrow.split #slot,.narrow.split #read{display:none}}      /* no room for more beside the map on a small phone */
+@media(max-width:520px){#keys{grid-template-columns:1fr}#tele button{font-size:14px}.pair{font-size:14px}}
+@media(max-height:560px) and (min-width:861px){#console>section{padding-block:8px}}
+@media(hover:none) and (pointer:coarse){#keys,kbd,#horn kbd{display:none!important}}
+@media(prefers-reduced-motion:reduce){#flash{transition:none}.split #map{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the harbour"></canvas>
+<div id="flash"></div>
+
+<div id="hud" hidden>
+  <div id="left">
+    <div id="slot"><div id="radio" role="status"><b id="who"></b><p id="msg"></p></div></div>
+    <div id="time" class="bar" role="group" aria-label="Time"><button id="pause" title="Pause (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ps" d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/><path class="pl" d="M3.5 1.5L14 8 3.5 14.5z"/></svg><span>Pause</span><kbd>P</kbd></button><button data-x="0.1" aria-label="0.1 times speed">0.1×</button><button data-x="0.5" aria-label="0.5 times speed">0.5×</button><button data-x="1" aria-label="1 times speed">1×</button><button data-x="2" aria-label="2 times speed">2×</button><button data-x="5" aria-label="5 times speed">5×</button></div>
+    <div id="views" class="bar" role="group" aria-label="View"><button data-v="0" title="Follow her from behind (1)"><svg viewBox="0 0 34 22" aria-hidden="true"><path class="c" d="M4 11L15 4v14z"/><path class="h" d="M15 8h10q4 .6 6 3q-2 2.4-6 3h-10z"/><circle class="e" cx="4" cy="11" r="2.6"/></svg><span>Chase</span><kbd>1</kbd></button><button data-v="1" title="Look out from the bridge (2)"><svg viewBox="0 0 34 22" aria-hidden="true"><path class="h" d="M3 8h10q4 .6 6 3q-2 2.4-6 3h-10z"/><path class="c" d="M7 11L32 2v18z"/><circle class="e" cx="7" cy="11" r="2.6"/></svg><span>Bridge</span><kbd>2</kbd></button><button data-v="2" title="Look straight down on her (3)"><svg viewBox="0 0 34 22" aria-hidden="true"><path class="f" d="M3 7V2h6M25 2h6v5M31 15v5h-6M9 20H3v-5"/><path class="h" d="M9 8h10q4 .6 6 3q-2 2.4-6 3h-10z"/></svg><span>Above</span><kbd>3</kbd></button><button data-v="3" title="Watch her from the quay (4)"><svg viewBox="0 0 34 22" aria-hidden="true"><path class="c" d="M17 19L6 3h22z"/><path class="h" d="M9 3h10q4 .6 6 3q-2 2.4-6 3h-10z"/><path class="f" d="M2 19h30"/><circle class="e" cx="17" cy="19" r="2.6"/></svg><span>Quay</span><kbd>4</kbd></button></div>
+    <div id="leavebar" class="bar"><button id="leave">Back to the menu</button></div>
+  </div>
+  <div id="side">
+    <div id="map"><canvas id="chart" aria-label="Chart with your ship, the berth and the predicted track"></canvas>
+      <button id="size" aria-label="Enlarge map" aria-expanded="false" title="Enlarge map (M)"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="out" d="M11 2h5v5M16 2l-6 6M7 16H2v-5M2 16l6-6"/><path class="in" d="M10 3v5h5M10 8l6-6M8 15v-5H3M8 10l-6 6"/></svg></button>
+      <div id="zoom" role="group" aria-label="Map zoom"><button id="zin" aria-label="Zoom map in" title="Zoom map in (+)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></button><button id="zout" aria-label="Zoom map out" title="Zoom map out (-)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9h12"/></svg></button></div>
+      <button id="locate" aria-label="Centre map on your ship" title="Centre map on your ship" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="M9 1v5M9 12v5M1 9h5M12 9h5"/></svg></button></div>
+  </div>
+  <div id="console">
+    <div id="read"></div>
+    <section>
+      <div class="top"><span>Engine<kbd>W S</kbd></span><b id="orderName"></b></div>
+      <div id="tele"></div>
+      <div class="ends"><span>Astern</span><span>Ahead</span></div>
+    </section>
+    <section>
+      <div class="top"><label for="helm">Rudder<kbd>A D, Space</kbd></label><b id="rudName" class="num"></b></div>
+      <div id="gauge"><i id="needle"></i></div>
+      <input id="helm" type="range" min="-35" max="35" step="1" value="0">
+    </section>
+    <section>
+      <div class="top"><span>Thrusters</span><b id="tugName"></b></div>
+      <div class="pair">
+        <span>Bow</span><button class="hold p" data-k="bow" data-v="-1">Port<kbd>Q</kbd></button><button class="hold s" data-k="bow" data-v="1">Stbd<kbd>E</kbd></button>
+        <span>Stern</span><button class="hold p" data-k="tug" data-v="-1">Port<kbd>X</kbd></button><button class="hold s" data-k="tug" data-v="1">Stbd<kbd>C</kbd></button>
+      </div>
+    </section>
+    <section>
+      <div class="top"><span>Signal</span></div>
+      <button id="horn">Horn<kbd>H</kbd></button>
+    </section>
+  </div>
+</div>
+
+<div id="menu"><div>
+  <h1>Harbour pilot</h1>
+  <p>Bring a 200 metre container ship into port and lay her alongside. She takes a long time to turn and even longer to stop. Learn her ways in the small harbour at Haven, then take her to two real ports: up the Elbe to Hamburg, and across the fjord to Trondheim. Or leave her at sea, and take the tourist boat to Munkholmen or press Explore and go wherever you like.</p>
+  <div id="levels"></div>
+  <dl id="keys">
+    <div><dt>Engine ahead, astern</dt><dd>W, S</dd></div><div><dt>Rudder port, starboard</dt><dd>A, D</dd></div>
+    <div><dt>Rudder midships</dt><dd>Space</dd></div><div><dt>Bow thruster</dt><dd>Q, E</dd></div>
+    <div><dt>Stern tug</dt><dd>X, C</dd></div><div><dt>View, look around</dt><dd>V or 1 to 4, drag</dd></div>
+    <div><dt>Horn, sound, map</dt><dd>H, O, M</dd></div><div><dt>Pause, restart</dt><dd>P, R</dd></div>
+    <div><dt>Zoom the map</dt><dd>+, −, wheel</dd></div><div><dt>Time slower, faster</dt><dd>Comma, full stop</dd></div>
+  </dl>
+  <p id="credit">Hamburg and Trondheim map data © OpenStreetMap contributors and Overture Maps Foundation, under the Open Database Licence. Terrain from AWS Terrain Tiles, with data from Kartverket and others. Berths, moored ships and traffic are made up. Not for navigation.</p>
+</div></div>
+
+<div id="trip" hidden><div>
+  <h1>Explore</h1>
+  <p>Trondheim as you like it. There is nothing to win and nothing to break, so go wherever you want.</p>
+  <section aria-labelledby="tb"><h2 id="tb">Your vessel</h2><div class="picks" id="tripBoat"></div></section>
+  <section aria-labelledby="tt"><h2 id="tt">Time of day</h2><div class="picks" id="tripTime"></div></section>
+  <section aria-labelledby="tw"><h2 id="tw">Weather</h2><div class="picks" id="tripWeather"></div></section>
+  <section aria-labelledby="ts"><h2 id="ts">Where to start</h2><h3>At the shore</h3><div class="picks" id="tripShore"></div><h3>Out on the water</h3><div class="picks" id="tripSea"></div></section>
+  <div id="tripActs"><button id="tripGo">Set off</button><button id="tripBack">Back</button></div>
+</div></div>
+
+<div id="end" hidden role="dialog" aria-labelledby="endTitle"><div>
+  <h2 id="endTitle"></h2><div id="stars"></div><p id="endText"></p><table id="endTable"></table><div class="acts" id="endActs"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script src="js/hamburg.js"></script>
+<script src="js/trondheim.js"></script>
+<script src="js/coast.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/models.js"></script>
+<script src="js/afloat.js"></script>
+<script src="js/elbe.js"></script>
+<script src="js/munkholmen.js"></script>
+<script src="js/nyhavna.js"></script>
+<script src="js/brattora.js"></script>
+<script src="js/stasjon.js"></script>
+<script src="js/lade.js"></script>
+<script src="js/rails.js"></script>
+<script src="js/shore.js"></script>
+<script src="js/rosenborg.js"></script>
+<script src="js/solsiden.js"></script>
+<script src="js/pirene.js"></script>
+<script src="js/kaia.js"></script>
+<script src="js/transitt.js"></script>
+<script src="js/dahls.js"></script>
+<script src="js/clarion.js"></script>
+<script src="js/ladekaia.js"></script>
+<script src="js/ila.js"></script>
+<script src="js/hillroads.js"></script>
+<script src="js/nidaros.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
