@@ -20,27 +20,29 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Rodokmen — a family tree on an endless canvas">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&text=RODKMEN&display=swap">
 <style>
 :root{
   --bg:#f4f5f7; --dot:#d3d7dd; --panel:#ffffff; --text:#1c2024; --muted:#6b7280; --border:#e2e5e9;
   --node:#ffffff; --node-stroke:#c3c9d2; --accent:#3b5bdb; --danger:#d93a40; --hover:#f0f2f5;
   --link:#8b93a0; --m:#4f7fd9; --f:#d65c8a; --u:#a2a9b3;
-  --shadow:0 2px 10px rgba(0,0,0,.08);
+  --shadow:0 2px 10px rgba(0,0,0,.08); --brand:#0b7a3b;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#16181b; --dot:#2c3036; --panel:#1f2226; --text:#e8eaed; --muted:#9aa1ab; --border:#33373d;
     --node:#272b30; --node-stroke:#50565f; --accent:#7c9cff; --danger:#ff6b70; --hover:#2a2e33;
     --link:#7d8490; --m:#78a0f0; --f:#ee86ad; --u:#7d8490;
-    --shadow:0 2px 12px rgba(0,0,0,.4);
+    --shadow:0 2px 12px rgba(0,0,0,.4); --brand:#58b04a;
   }
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
-body{background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-svg#cv{position:fixed;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;touch-action:none;cursor:default;
-  background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px)}
+body{background:var(--bg) radial-gradient(var(--dot) 1.2px,transparent 1.3px);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+svg#cv{position:fixed;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;touch-action:none;cursor:default}
 svg#cv.panning{cursor:grabbing}
 svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;fill:var(--text);pointer-events:none}
 
@@ -134,10 +136,10 @@ label.chk input{margin:0}
 kbd{border:1px solid var(--border);border-radius:4px;padding:0 4px;font:inherit;font-size:11px}
 
 #topright{position:fixed;right:12px;top:12px;display:flex;align-items:center;gap:18px}
-#brand{display:flex;align-items:center;gap:8px;pointer-events:none;user-select:none;-webkit-user-select:none}
-#brand svg{display:block;flex:none}
-#brand .word{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1;padding-bottom:2px;
-  background:linear-gradient(90deg,#9b3df0,#4b55ea);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* The logo stands above the zoom buttons, behind the canvas so it never covers anyone's card */
+#brand{position:fixed;right:12px;bottom:68px;width:168px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;user-select:none;-webkit-user-select:none}
+#brand img{display:block;width:132px;height:auto}
+#brand .word{font:700 22px/1 Montserrat,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em;color:var(--brand)}
 #tools{position:static;display:flex;gap:6px;padding:6px}
 #tools button{border-color:transparent;display:inline-flex;align-items:center;gap:6px}
 #tools .ico{font-size:20px;line-height:1}
@@ -180,8 +182,10 @@ kbd{border:1px solid var(--border);border-radius:4px;padding:0 4px;font:inherit;
 .foot{margin-top:16px;display:flex;justify-content:space-between;gap:6px}
 .hint{color:var(--muted);font-size:11px}
 
-#zoom{right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:4px}
+/* as wide as #brand, whatever the percentage, so the logo stays centred over it */
+#zoom{right:12px;bottom:12px;width:168px;display:flex;align-items:center;gap:2px;padding:4px}
 #zoom button{border:none;min-width:30px}
+#zoom #zpct{flex:1;padding-inline:0}
 
 #pop{padding:6px;display:flex;flex-direction:column;gap:2px;z-index:45;min-width:180px;max-width:280px}
 #pop button{border:none;text-align:left;display:flex;align-items:center;gap:8px}
@@ -210,9 +214,9 @@ body.exportsel svg#cv{cursor:crosshair}
 
 /* Phones and other narrow screens */
 @media (max-width: 720px){
-  /* the logo goes to the bottom-left corner; the file row and the actions are one panel across the top */
-  #brand{position:fixed;left:12px;bottom:12px}
-  #brand .word{font-size:22px}
+  /* the file row and the actions are one panel across the top */
+  #brand img{width:84px}
+  #brand .word{font-size:16px}
   #topright{left:12px}
   #tools{flex:1;min-width:0;gap:2px;padding:4px}
   #tools .mobile-only{display:flex}
@@ -229,6 +233,7 @@ body.exportsel svg#cv{cursor:crosshair}
 </style>
 </head>
 <body>
+<div id="brand" role="img" aria-label="Rodokmen"><img src="assets/logo.webp" width="400" height="417" alt="" draggable="false"><span class="word">RODOKMEN</span></div>
 <svg id="cv">
   <defs><clipPath id="cardclip"><rect width="172" height="66" rx="9"/></clipPath></defs>
   <g id="world">
@@ -252,16 +257,6 @@ body.exportsel svg#cv{cursor:crosshair}
 <button class="sheetx" id="sideclose" aria-label="Close">✕</button>
 
 <div id="topright">
-<div id="brand" role="img" aria-label="Rodokmen">
-  <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e04bd0"/><stop offset=".5" stop-color="#8b45f0"/><stop offset="1" stop-color="#3f7cf2"/></linearGradient></defs>
-    <path d="M18 13v5M8 26v-8h20v8" fill="none" stroke="url(#lg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="11" y="2" width="14" height="11" rx="4" fill="#d94bd6" opacity=".9"/>
-    <rect x="1" y="24" width="14" height="11" rx="4" fill="#8b45f0" opacity=".9"/>
-    <rect x="21" y="24" width="14" height="11" rx="4" fill="#3f86f2" opacity=".9"/>
-  </svg>
-  <span class="word">Rodokmen</span>
-</div>
 <div id="tools" class="panel">
   <button id="filerow2" class="filerow mobile-only" aria-label="File options"><span class="syncdot"></span><span class="fcol"><span class="fname"></span></span></button>
   <button id="bAdd" title="Add a person who isn't related to anyone yet">+ Person</button>
@@ -1006,8 +1001,8 @@ function applyView() {
   const v = S.view;
   world.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`);
   let step = 24 * v.k; while (step < 12) step *= 2;
-  svg.style.backgroundSize = `${step}px ${step}px`;
-  svg.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  document.body.style.backgroundSize = `${step}px ${step}px`;
+  document.body.style.backgroundPosition = `${v.x}px ${v.y}px`;
   $('#zpct').textContent = Math.round(v.k * 100) + '%';
 }
 const isMobile = () => innerWidth <= 720;

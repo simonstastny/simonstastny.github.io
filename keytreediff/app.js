@@ -14,40 +14,10 @@
   const STORE = 'keytreediff.';
   const CHILD_LIMIT = 400;   // rows rendered per branch before "show more"
 
-  const BASE = [
-    ['common.betslip.type.undefined', 'Undefined', 'Nedefinováno', ''],
-    ['common.betslipcontainer.content.emptybetslip.casino.button', 'Go to casino', 'Přejít do kasina', 'Prejsť do kasína'],
-    ['common.betslipcontainer.content.emptybetslip.casino.title', 'Your betslip is empty', 'Váš tiket je prázdný', 'Váš tiket je prázdny'],
-    ['common.betslipcontainer.content.emptybetslip.subtitle', 'Add a selection to start', 'Přidejte tip a začněte', ''],
-    ['common.betslipcontainer.modal.counteroffer.headline', 'Counter offer', 'Protinabídka', 'Protiponuka'],
-    ['common.lotteries.luckynumbers', 'Lucky numbers', 'Šťastná čísla', 'Šťastné čísla'],
-    ['common.lotteries.topwin', 'Top win', 'Nejvyšší výhra', 'Najvyššia výhra'],
-    ['common.lotteries.widget.title', 'Lotteries', 'Loterie', 'Lotérie'],
-    ['common.offer.badge.betbuilder', 'Bet Builder', 'Bet Builder', 'Bet Builder'],
-    ['common.offer.home.top.events.title', 'Top events', 'Top události', 'Top udalosti'],
-    ['common.offer.home.top.live.events.title', 'Top live events', 'Top živé události', 'Top živé udalosti'],
-    ['common.offer.navigation.popular.title', 'Popular', 'Oblíbené', 'Obľúbené'],
-  ];
-  // Three made-up exports of the same file, drifted apart a little.
-  const SAMPLES = (() => {
-    const csv = (rows) => ['key,en,cs,sk', ...rows.map((r) => r.map((c) => /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c).join(','))].join('\n');
-    const edit = (fn) => BASE.map((r) => r.slice()).map(fn).filter(Boolean);
-    return {
-      prod: csv(BASE),
-      stage: csv([...edit((r) => {
-        if (r[0].endsWith('popular.title')) r[2] = 'Populární';
-        if (r[0].endsWith('emptybetslip.subtitle')) r[3] = 'Pridajte tip a začnite';
-        return r;
-      }), ['common.offer.home.top.events.empty', 'No top events', 'Žádné top události', ''], ['COMMON.OFFER.TITLE', 'Offer', 'Nabídka', 'Ponuka']]),
-      test: csv(edit((r) => {
-        if (r[0].endsWith('lotteries.topwin')) return null;
-        if (r[0].endsWith('widget.title')) r[3] = '';
-        if (r[0].endsWith('casino.button')) r[1] = 'Go to casino\u00a0';
-        if (r[0].endsWith('popular.title')) r[2] = 'Populární';
-        return r;
-      })),
-    };
-  })();
+  // What a first visit shows: a tiny prod export, the other environments empty.
+  const SAMPLE = {
+    prod: 'key,en,cs\ncommon.hello,Hello,Ahoj\ncommon.goodbye,Goodbye,Sbohem',
+  };
 
   // CSV header names: which column holds the key, and which columns are notes
   // rather than languages.
@@ -267,7 +237,8 @@
   }
 
   // Per node: count (keys under it, itself included), dl[i] (of those, how many
-  // differ in language i), dk (how many are absent somewhere), dany (how many
+  // differ in language i), split into dc[i] (values changed) and dm[i]
+  // (translation missing somewhere, values otherwise agree), dk (how many are absent somewhere), dany (how many
   // differ in any way).
   function buildTree(keys) {
     const root = makeNode('', '', null);
@@ -287,19 +258,25 @@
     (function count(n) {
       n.count = n.isKey ? 1 : 0;
       n.dl = new Array(L).fill(0);
+      n.dc = new Array(L).fill(0);
+      n.dm = new Array(L).fill(0);
       n.dk = 0;
       n.dany = 0;
       if (n.isKey) {
         const r = state.recs.get(n.path);
         let any = r.absent;
-        for (let i = 0; i < L; i++) if (differs(r.st[i])) { n.dl[i]++; any = true; }
+        for (let i = 0; i < L; i++) {
+          if (!differs(r.st[i])) continue;
+          n.dl[i]++; any = true;
+          if (r.st[i].changed) n.dc[i]++; else n.dm[i]++;
+        }
         if (r.absent) n.dk++;
         if (any) n.dany++;
       }
       for (const c of n.children.values()) {
         count(c);
         n.count += c.count;
-        for (let i = 0; i < L; i++) n.dl[i] += c.dl[i];
+        for (let i = 0; i < L; i++) { n.dl[i] += c.dl[i]; n.dc[i] += c.dc[i]; n.dm[i] += c.dm[i]; }
         n.dk += c.dk;
         n.dany += c.dany;
       }
@@ -795,9 +772,12 @@
     if (branch) {
       for (const i of pickedLangs()) {
         const name = state.langs[i];
-        const d = full.dl[i];
-        add('', d ? `${name} ${fmt(d)} ≠` : `${name} ✓`,
-          d ? `${name}: ${fmt(d)} of ${fmt(full.count)} keys differ between environments` : `${name}: the same in every environment`,
+        const d = full.dl[i], c = full.dc[i], m = full.dm[i];
+        const what = [c && `${fmt(c)} ≠`, m && `${fmt(m)} missing`].filter(Boolean).join(' · ');
+        const tip = [c && `${fmt(c)} of ${fmt(full.count)} keys have different values`,
+          m && `${fmt(m)} of ${fmt(full.count)} keys are translated in some environments only`].filter(Boolean).join('\n');
+        add('', d ? `${name} ${what}` : `${name} ✓`,
+          d ? `${name}: ${tip}` : `${name}: the same in every environment`,
           hue(pct(full.count - d, full.count)));
       }
       if (full.dk) add('miss absent', `${fmt(full.dk)} absent`, `${fmt(full.dk)} key${full.dk === 1 ? ' is' : 's are'} not in every environment`);
@@ -961,7 +941,7 @@
     const same = (n) => pct(n.count - diffCount(n), n.count);
     const tag = (n) => {
       const d = diffCount(n);
-      return !comparing ? fmt(n.count) : `${fmt(n.count)} · ${d ? fmt(d) + ' ≠' : '✓'}`;
+      return !comparing ? fmt(n.count) : `${fmt(n.count)} · ${d ? fmt(d) + ' differ' : '✓'}`;
     };
 
     const probe = document.createElement('div');
@@ -991,7 +971,7 @@
       let tip = `${node.path || 'all keys'} — ${fmt(full.count)} key${full.count === 1 ? '' : 's'}`;
       if (comparing) {
         tip += `, ${fmt(diffCount(full))} differ`;
-        if (state.langs.length) tip += '\n' + state.langs.map((l, i) => `${l}: ${fmt(full.dl[i])} differ`).join('\n');
+        if (state.langs.length) tip += '\n' + state.langs.map((l, i) => `${l}: ${fmt(full.dc[i])} changed, ${fmt(full.dm[i])} missing`).join('\n');
         if (full.dk) tip += `\n${fmt(full.dk)} not in every environment`;
       }
       if (branch) tip += open ? '\nClick to close' : '\nClick to open';
@@ -1012,10 +992,12 @@
         if (node.children.size || node === root) n.textContent = tag(full);
         else {
           const r = state.recs.get(node.path);
-          const what = pickedLangs().filter((i) => differs(r.st[i])).map((i) => state.langs[i]);
+          const ls = pickedLangs();
+          const chg = ls.filter((i) => r.st[i].changed).map((i) => state.langs[i]);
+          const mis = ls.filter((i) => !r.st[i].changed && r.st[i].missing).map((i) => state.langs[i]);
           const gone = A.filter((_, j) => !r.present[j]);
-          n.textContent = (what.length ? '≠ ' + what.join(', ') : '') +
-            (gone.length ? (what.length ? ' · ' : '') + 'not in ' + gone.join(', ') : '') || '✓';
+          n.textContent = [chg.length && '≠ ' + chg.join(', '), mis.length && 'missing ' + mis.join(', '),
+            gone.length && 'not in ' + gone.join(', ')].filter(Boolean).join(' · ') || '✓';
         }
         div.appendChild(n);
       }
@@ -1399,12 +1381,12 @@
     if (state.view === 'map' && w && w !== lastW) { lastW = w; renderMap(); }
   }).observe(els.mapScroll);
 
-  // Start from what was saved; with nothing saved at all, from the samples.
+  // Start from what was saved; with nothing saved at all, from the sample.
   const saved = ENVS.map((name) => load(name));
   const none = saved.every((s) => s == null || !s.trim());
   state.env.forEach((e, i) => {
-    e.text = none ? SAMPLES[e.name] : saved[i] || '';
-    e.file = none ? `sample-${e.name}.csv` : (load(e.name + '.file') || '');
+    e.text = (none ? SAMPLE[e.name] : saved[i]) || '';
+    e.file = none ? (e.text && `sample-${e.name}.csv`) : (load(e.name + '.file') || '');
   });
   compare();
   // Open the first level that branches, so the sample shows something.
