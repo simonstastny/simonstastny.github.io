@@ -237,6 +237,17 @@
   .about-detail .v a:hover { border-color: var(--ink); }
 
   /* ---------- work ---------- */
+  .work-group + .work-group { margin-top: clamp(48px, 7vh, 80px); }
+  .group-title {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 18px;
+    padding: 0 8px;
+  }
   .work-list { display: flex; flex-direction: column; }
   .proj {
     display: grid;
@@ -393,7 +404,7 @@
   <header class="hero">
     <div class="wrap">
       <div class="hero-top reveal">
-        <span class="label">Portfolio — Index 2026</span>
+        <span class="label">Portfolio — Index 2027</span>
       </div>
 
       <h1 class="display reveal" style="--d: .05s; font-family: &quot;Abril Fatface&quot;; letter-spacing: 0px">
@@ -447,134 +458,149 @@
           <span class="sec-num">02 / Work</span>
           <h2 class="sec-title" style="font-family: &quot;Abril Fatface&quot;">Selected projects</h2>
         </div>
-        <div class="work-list">
+        <div class="work-group">
+          <h3 class="group-title reveal">Games</h3>
+          <div class="work-list">
 
-          <a class="proj reveal" href="/podvodnik">
-            <span class="proj-idx">01</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Podvodník</span>
-              <span class="proj-sub">A vibe-coded Czech-language implementation of Impostor — social deduction game built from scratch.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/trondheim-port">
+              <span class="proj-idx">01</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Trondheim port</span>
+                <span class="proj-sub">Bring a cruise ship alongside in the real harbour of Trondheim, in 3D — or just explore by tugboat.</span>
+              </span>
+              <span class="proj-meta">Game<br />2027</span>
+            </a>
 
-          <a class="proj reveal" href="/secret-hitler">
-            <span class="proj-idx">02</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Secret Hitler</span>
-              <span class="proj-sub">A bilingual pass-and-play companion app for the social deduction game — full rules engine, deals roles and tracks the board.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/today">
+              <span class="proj-idx">02</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Today</span>
+                <span class="proj-sub">A daily tiling puzzle — cover the whole calendar board except today's date.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/today">
-            <span class="proj-idx">03</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Today</span>
-              <span class="proj-sub">A daily calendar-tiling puzzle — drag, rotate and flip nine pieces to cover the whole board except today's month, date and weekday. Provably solvable every day.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/podvodnik">
+              <span class="proj-idx">03</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Podvodník</span>
+                <span class="proj-sub">The social deduction game Impostor, in Czech.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/praggle">
-            <span class="proj-idx">04</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Praggle</span>
-              <span class="proj-sub">A Prague puzzle against the clock — connect two random districts through as few neighbouring ones as you can. Every guess is coloured by how far off the shortest route it is.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/secret-hitler">
+              <span class="proj-idx">04</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Secret Hitler</span>
+                <span class="proj-sub">A bilingual pass-and-play companion that deals the roles and tracks the board.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/okreska">
-            <span class="proj-idx">05</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Okreska</span>
-              <span class="proj-sub">Praggle for the whole country — connect two random Czech districts (okresy, or the smaller ORPs) through as few neighbouring ones as you can, against the clock.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+          </div>
+        </div>
+        <div class="work-group">
+          <h3 class="group-title reveal">Czechia on a map</h3>
+          <div class="work-list">
 
-          <a class="proj reveal" href="/horni-dolni">
-            <span class="proj-idx">06</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Horní Dolní</span>
-              <span class="proj-sub">A quiz on czech grepublic's data — up to four name patterns per question, guess which one finds more Czech municipalities or streets, then see them all on the map.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/praggle">
+              <span class="proj-idx">05</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Praggle</span>
+                <span class="proj-sub">Connect two random Prague districts through as few neighbouring ones as you can, against the clock.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/souboj-rodu">
-            <span class="proj-idx">07</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Souboj rodů</span>
-              <span class="proj-sub">A battle of Czech surnames — Novák, Nový or Novotný? Guess which clan has the most people, then see on the map where each one rules.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/okreska">
+              <span class="proj-idx">06</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Okreska</span>
+                <span class="proj-sub">Praggle for the whole country — the same race, across Czech districts.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/trondheim-port">
-            <span class="proj-idx">08</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Trondheim port</span>
-              <span class="proj-sub">A 3D ship handling game in the real harbour of Trondheim — bring a cruise ship in from the fjord and lay her alongside, or just explore by tugboat.</span>
-            </span>
-            <span class="proj-meta">Game<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/horni-dolni">
+              <span class="proj-idx">07</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Horní Dolní</span>
+                <span class="proj-sub">Which name pattern finds more Czech municipalities or streets? Guess, then see them all on the map.</span>
+              </span>
+              <span class="proj-meta">Game<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/pragrep">
-            <span class="proj-idx">09</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">pragrep</span>
-              <span class="proj-sub">Grep for the map of Prague — type a name or a regular expression and every matching street lights up across the city. In Czech, with English too.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/souboj-rodu">
+              <span class="proj-idx">08</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Souboj rodů</span>
+                <span class="proj-sub">Novák, Nový or Novotný? Guess the biggest Czech surname, then see where each clan rules.</span>
+              </span>
+              <span class="proj-meta">Game<br />2027</span>
+            </a>
 
-          <a class="proj reveal" href="/czech-grepublic">
-            <span class="proj-idx">10</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">czech grepublic</span>
-              <span class="proj-sub">pragrep's big sibling for the whole country — regex search across all 92,000 named streets and 6,258 municipalities of Czechia, lit up on the map.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/pragrep">
+              <span class="proj-idx">09</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">pragrep</span>
+                <span class="proj-sub">Grep for the map of Prague — type a name or a regex and matching streets light up.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/waffles">
-            <span class="proj-idx">11</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Waffle Batter Calculator</span>
-              <span class="proj-sub">A mobile-first kitchen helper that scales a waffle batter recipe to any number of servings — with teaspoon conversions and a tick-off ingredient list.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/czech-grepublic">
+              <span class="proj-idx">10</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">czech grepublic</span>
+                <span class="proj-sub">pragrep's big sibling — regex search across every named street and municipality in Czechia.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/clustra">
-            <span class="proj-idx">12</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Clustra</span>
-              <span class="proj-sub">A free-form canvas for mapping anything — items in nested, overlapping groups, with named connections and weak ties. Your data stays in a local file.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+          </div>
+        </div>
+        <div class="work-group">
+          <h3 class="group-title reveal">Tools</h3>
+          <div class="work-list">
 
-          <a class="proj reveal" href="/rodokmen">
-            <span class="proj-idx">13</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Rodokmen</span>
-              <span class="proj-sub">A family tree on an endless canvas — parents above, partners beside, children below, laid out automatically. Your tree is saved to a file you own, and works with Gramps.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/clustra">
+              <span class="proj-idx">11</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Clustra</span>
+                <span class="proj-sub">A free-form canvas for mapping anything in nested, overlapping groups. Your data stays in a local file.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
 
-          <a class="proj reveal" href="/keytreediff">
-            <span class="proj-idx">14</span>
-            <span class="proj-mainwrap">
-              <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Keytreediff</span>
-              <span class="proj-sub">Open the translation CSVs of prod, stage and test and see, as a tree of keys split on the dots, where translations differ, are missing, or exist in only some environments.</span>
-            </span>
-            <span class="proj-meta">Tool<br />2026</span>
-          </a>
+            <a class="proj reveal" href="/rodokmen">
+              <span class="proj-idx">12</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Rodokmen</span>
+                <span class="proj-sub">A family tree that lays itself out on an endless canvas. Saved to a file you own, works with Gramps.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
 
+            <a class="proj reveal" href="/keytreediff">
+              <span class="proj-idx">13</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Keytreediff</span>
+                <span class="proj-sub">Compare translation CSVs from prod, stage and test as a tree of keys.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
+
+            <a class="proj reveal" href="/waffles">
+              <span class="proj-idx">14</span>
+              <span class="proj-mainwrap">
+                <span class="proj-title" style="font-family: &quot;Abril Fatface&quot;">Waffle Batter Calculator</span>
+                <span class="proj-sub">Scales a waffle batter recipe to any number of servings.</span>
+              </span>
+              <span class="proj-meta">Tool<br />2026</span>
+            </a>
+
+          </div>
         </div>
       </div>
     </section>
