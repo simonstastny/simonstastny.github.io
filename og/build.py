@@ -201,6 +201,27 @@ def horni_dolni():
                      "Kterých obcí nebo ulic je v Česku víc? <b>Hádejte</b>, pak je uvidíte na mapě.")
 
 
+def souboj_rodu():
+    return MONO + fonts("family=Hanken+Grotesk:wght@400;500"), """
+body { background: #f7f6f3; color: #303A43; }
+.center { padding-bottom: 36px; }
+.logo { display: flex; align-items: center; gap: 26px; font: 800 118px/1 Georgia, serif; letter-spacing: -0.02em; }
+.logo img { width: 150px; height: 150px; }
+.names { margin-top: 44px; display: flex; gap: 20px; }
+.names span { font: 700 40px/1 Georgia, serif; padding: 20px 34px; border-radius: 16px; background: #fff; border: 2px solid #d9d8d4; }
+p { margin-top: 40px; font: 400 34px/1.38 "Hanken Grotesk"; max-width: 960px; }
+p b { font-weight: 500; color: #e4572e; }
+.site { color: #8b8a85; }
+""", f"""
+<div class="center">
+  <div class="logo"><img src="{asset('souboj-rodu/assets/favicon.svg')}" alt=""><span>Souboj rodů</span></div>
+  <div class="names"><span>Nový</span><span>Novák</span><span>Novotný</span></div>
+  <p>Kterých je v Česku víc? <b>Hádejte</b>, pak na mapě uvidíte, kde má který rod převahu.</p>
+</div>
+<span class="site">simonstastny.cz</span>
+"""
+
+
 def pragrep():
     return logo_card(asset("pragrep/assets/logo.png"), 760,
                      "Napište jméno nebo <b>regulární výraz</b> a všechny odpovídající pražské ulice se rozsvítí na mapě.")
@@ -321,7 +342,7 @@ p {{ margin-top: 28px; font: 500 30px/1.35 "Barlow"; text-wrap: pretty; }}
 
 CARDS = {
     "home": home, "podvodnik": podvodnik, "secret-hitler": secret_hitler, "today": today,
-    "praggle": praggle, "okreska": okreska, "horni-dolni": horni_dolni, "pragrep": pragrep,
+    "praggle": praggle, "okreska": okreska, "horni-dolni": horni_dolni, "souboj-rodu": souboj_rodu, "pragrep": pragrep,
     "czech-grepublic": czech_grepublic, "waffles": waffles, "clustra": clustra, "rodokmen": rodokmen,
     "trondheim-port": trondheim_port,
 }
