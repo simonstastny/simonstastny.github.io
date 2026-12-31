@@ -74,3 +74,5 @@ The person also has a private artifact page on claude.ai called "Harbour pilot":
 The page is served at simonstastny.cz/trondheim-port. `/analytics.js` (visitor counting) and `/credit.js` (the credit line at the foot of the menu) belong to the whole site; opened from disk they are simply missing, which does no harm. The link preview `og/trondheim-port.jpg` is made with `python3 og/build.py trondheim-port` from the picture `og/trondheim-port-scene.jpg`.
 
 Menu screens: from 861 px wide the main menu keeps to the left half (`#menu>div` is `50vw`), Explore to `--panelw`, and `beside()` in `js/main.js` tells the camera how wide that is, so the ship fills the rest. Mission descriptions stay within two lines. 13px is the smallest text.
+
+Loading screen: `#loading` in `index.html` covers the page until `loop` in `js/main.js` has drawn its fourth picture, or until a failure shows its message (`reveal()`). Building the harbour blocks the page for seconds, so only `transform` and `opacity` of whole HTML boxes may be animated there.

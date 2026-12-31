@@ -10,11 +10,13 @@
   };
   showLevels(false);
 
+  /** Fade the loading screen away. */
+  const reveal = () => { const l = $('loading'); if (!l) return; l.classList.add('done'); setTimeout(() => l.remove(), 800); };
   let renderer = null;
   try { if (window.THREE) renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) {}
   if (!renderer) {
-    levels.textContent = window.THREE ? 'This game needs WebGL, and this browser has it turned off.' : 'The 3D library could not be loaded. Check your connection and reload the page.';
-  } else Promise.race([document.fonts?.load('700 92px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]).catch(() => 0).then(boot);  // the ships carry their names in this font
+    levels.textContent = window.THREE ? 'This game needs WebGL, and this browser has it turned off.' : 'The 3D library could not be loaded. Check your connection and reload the page.'; reveal();
+  } else Promise.race([document.fonts?.load('700 92px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]).catch(() => 0).then(boot).catch(e => { levels.textContent = 'The game could not start. Reload the page to try again.'; reveal(); throw e; });  // the ships carry their names in this font
 
   function boot() {
     const T = THREE, scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 1, 2, 26000);
@@ -438,9 +440,10 @@
       } else if (mode === 'menu') s.t += dt;
       place(dt);
     }
-    let last = performance.now();
+    let last = performance.now(), pictures = 0;
     function loop(now) {
-      requestAnimationFrame(loop); if (window.__manual) return;
+      requestAnimationFrame(loop); if (pictures < 4 && ++pictures === 4) reveal();      // by now the first pictures are on the screen
+      if (window.__manual) return;
       const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, 0.1); if (raw < 0.5) adapt(raw);
       if (!paused) advance(dt); render(dt);
     }
