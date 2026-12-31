@@ -18,6 +18,7 @@ A 3D ship handling game in the real harbour of Trondheim, in plain JavaScript an
 - `js/pirene.js`: Pir I and Pir II on Brattøra: halls, offices, yards, roads, buses, lorries and containers, the building materials yard, and the stone wall out to the light. The rocks round Pir II are in `rubble` in `sim.js`.
 - `js/transitt.js`: Nyhavna west, between Dora I, the railway and Pirbrua: streets, roundabouts, steel halls, Trondheimsterminalen, both bunkers, brick houses, offices, car park, trees along the river and two pontoons.
 - `js/dahls.js`: the brewery quarter by the inner basin: E.C. Dahls brewery, the old warehouses and sauna rafts on Strandveikaia, Glasspaper, the solar hall, the big yard with its stage and tent, and the workshops and offices across Stiklestadveien.
+- `js/havnegata.js`: the main roads of Brattøra: Havnegata with its three roundabouts, the ramps to Pirbrua and Nidelv bru, the dip under the railway, the traffic, and lanes and railings on the two bridges.
 - `js/clarion.js`: the Clarion hotel with its gold roof, the congress hall, the square, the white office by the canal, the stone houses across the street and the pale blue pool building.
 - `js/afloat.js`: draws the sailing and motor boats, and moves every moored boat that has been hit.
 - `js/ila.js`: the outer end of Ila: the blue hall and the dark halls behind it, the old silo tower, the yard, and the fish landing with its jetty and boats.

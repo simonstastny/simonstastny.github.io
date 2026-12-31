@@ -21,7 +21,7 @@
     [[[1164, -172], [1196, -161.5], [1300, -175], [1330, -188.5], [1340, -201], [1461, -402.5]], 9, 1],                                                                                    // Maskinistgata
     [[[1147, -164], [1141.5, -138.5], [1112, -101.5], [1090, -85], [1072, -83], [1037.5, -97], [1019, -95], [1009, -75]], 9, 1],                                                          // Skippergata south
     [[[1157, -190], [1170, -173.5], [1196, -170], [1221, -173], [1239, -184], [1253, -203]], 6],                                                                                          // the lane that bends round the offices
-    [[[790, -73], [824, -56], [866.5, -43.5], [895.5, -41.5], [967.5, -51.5], [982, -52]], 8, 2], [[[982, -66], [971.5, -64], [952, -58.5], [887, -51], [850.5, -56.5], [790, -73]], 8, 2]];      // the main road from Pirbrua
+    ];      // the main road from Pirbrua is in havnegata.js
   const RINGS = [[996, -59, 8, 18, '#7f9a52'], [1151, -179, 6.5, 14.5, '#a7a29b'], [1159, -241, 2.6, 0, '#7f9a52']];
 
   const trees = () => {
@@ -50,7 +50,7 @@
       for (const [L, w] of STREETS) strip(L, w, ASPH, 0.13); for (const [x, z, r0, r1, c] of RINGS) { if (r1) disc(x, z, r0, r1, ASPH, 0.15); disc(x, z, 0, r0, KERB, 0.17); disc(x, z, 0, r0 - 0.7, c, 0.2); }
       for (const [L, w, m] of STREETS) if (m) L.forEach((p, i) => { if (!i) return; const q = L[i - 1], l = Math.hypot(p[0] - q[0], p[1] - q[1]); for (let u = 3; u < l - 3; u += 9) { const a = mix(q, p, u / l), c = mix(q, p, (u + 3) / l); if (!RINGS.some(k => Math.hypot(a[0] - k[0], a[1] - k[1]) < k[3] + 4)) strip([a, c], 0.22, LINE, 0.17); } });
       /* crossings on foot */
-      for (const [x, z, a, w] of [[1016.5, -89, 1.2, 9], [1131, -126, 0.95, 9], [1176, -168, -0.28, 9], [1152, -205, -1.4, 8], [1121, -311, 2.7, 8], [961, -51.4, 0.14, 8], [960, -61, -0.3, 8]]) for (let i = 0; i < w / 1.1; i++) { const o = (i + 0.5) * 1.1 - w / 2, c = Math.cos(a), s = Math.sin(a), m = [x - s * o, z + c * o]; strip([[m[0] - c * 1.5, m[1] - s * 1.5], [m[0] + c * 1.5, m[1] + s * 1.5]], 0.55, LINE, 0.175); }
+      for (const [x, z, a, w] of [[1016.5, -89, 1.2, 9], [1131, -126, 0.95, 9], [1176, -168, -0.28, 9], [1152, -205, -1.4, 8], [1121, -311, 2.7, 8]]) for (let i = 0; i < w / 1.1; i++) { const o = (i + 0.5) * 1.1 - w / 2, c = Math.cos(a), s = Math.sin(a), m = [x - s * o, z + c * o]; strip([[m[0] - c * 1.5, m[1] - s * 1.5], [m[0] + c * 1.5, m[1] + s * 1.5]], 0.55, LINE, 0.175); }
       /* grass: the island by the roundabout, the lawns by the bridge, strips along the streets */
       const GRASS = '#7b9650', lawn = Q => ground(Q, GRASS, 0.11);
       lawn([[1080, -75], [1064, -76], [1030, -90], [1020.5, -88], [1017.5, -82], [1024, -70], [1034, -69], [1068, -52], [1080, -58], [1086, -56], [1090, -59], [1088, -77]]);
