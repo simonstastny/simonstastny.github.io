@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script async src="/analytics.js"></script>
+<script defer src="/credit.js" data-place="flow" data-into="#menu > div"></script>
+<title>Trondheim port</title>
+<!-- Link previews (Facebook, WhatsApp, Messenger, Slack, X…). Cards are drawn by og/build.py. -->
+<meta name="description" content="Bring big ships in from the fjord and lay them alongside, or explore the real harbour of Trondheim in 3D by tugboat, tanker or cruise ship.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Šimon Šťastný">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Trondheim port — a 3D ship handling game">
+<meta property="og:description" content="Bring big ships in from the fjord and lay them alongside, or explore the real harbour of Trondheim in 3D by tugboat, tanker or cruise ship.">
+<meta property="og:image" content="https://simonstastny.cz/og/trondheim-port.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Trondheim port — a 3D ship handling game">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="A 3D ship handling game. You steer a 200 metre container ship in from the fjord, round the island of Munkholmen and alongside a narrow berth, using engine telegraph, rudder, bow thruster and a stern tug. Six missions in the real harbour of Trondheim, with its piers, wharves, cathedral, midnight sun and northern lights, one of them with the coastal express MS Nordlys, one with the cruise ship Celebrity Apex and one in the tourist boat to Munkholmen, and a free trip in the boat and weather you choose. A chart with a predicted track, and scoring. Ship simulator, docking or parking game, made with three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--panel:#efede4;--ink:#17242a;--soft:#55636a;--rule:#c9c5b6;--port:#c3271d;--stbd:#0f7a48;--hull:#e2571f;--hull-ink:#a63a0c;--map:clamp(118px,min(32vw,calc(80vh - 264px)),282px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#7fa9b8;color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#view{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+b,h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px}
+#hud>*{pointer-events:auto}
+#left{position:absolute;left:14px;top:14px;width:min(400px,calc(100% - 42px - var(--map)));display:grid;gap:8px;pointer-events:none}#leavebar{pointer-events:auto}
+#radio.quiet{visibility:hidden}
+#radio{width:fit-content;background:var(--panel);padding:10px 14px 11px;border-radius:4px;pointer-events:none}
+#radio b{display:block;font-size:16px;font-weight:600;color:var(--hull-ink)}
+#radio p{margin:0;line-height:1.35}
+#side{position:absolute;right:14px;top:14px;width:var(--map);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#map{position:relative;width:100%}
+#chart{width:100%;aspect-ratio:1;display:block;border-radius:2px;border:4px solid #f6f1e2;background:#f6f1e2;box-shadow:0 1px 5px #17242a70}
+#chart{cursor:grab;touch-action:none}#chart:active{cursor:grabbing}
+#size,#locate{position:absolute;right:8px;top:8px;width:28px;height:28px;padding:5px;border-radius:3px;background:var(--panel);box-shadow:0 0 0 1px #17242a40}#locate{top:46px}#size:hover,#locate:hover{background:#fff}
+#size::after,#locate::after{content:"";position:absolute;inset:-8px}#locate::after{inset:-2px -8px -8px}#size svg,#locate svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#zoom{position:absolute;left:12px;top:12px;width:28px;border-radius:3px;background:var(--panel);box-shadow:0 0 0 1px #17242a40}
+#zoom button{position:relative;display:block;width:28px;height:28px;padding:5px}#zoom button+button{border-top:1px solid #17242a40}#zoom button:hover:enabled{background:#fff}#zoom button:disabled svg{opacity:.3}
+#zoom button::after{content:"";position:absolute;inset:-8px -8px 0}#zoom button+button::after{inset:0 -8px -8px}#zoom svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.split #zoom{left:16px;top:16px}
+#size .in,.split #size .out{display:none}.split #size .in{display:inline}
+/* the map unfolded: a third of the screen, and everything else moves into the other two */
+.split #hud,.split #end{right:33.334vw}.split #side{width:176px}.split #left{width:min(400px,calc(100% - 218px))}
+.split #map{position:fixed;right:0;top:0;width:33.334vw;height:100vh;height:100dvh;box-shadow:-3px 0 14px #17242a80;animation:unfold .5s ease-in-out}
+.split #chart{height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}.split #size,.split #locate{right:16px;top:16px}.split #locate{top:54px}
+.corner.split #map{animation-name:unfold-up}
+@keyframes unfold-up{0%{clip-path:inset(calc(100% - var(--map)) 0 0 calc(100% - var(--map)))}50%{clip-path:inset(calc(100% - var(--map)) 0 0 0)}100%{clip-path:inset(0)}}
+@keyframes unfold{0%{clip-path:inset(0 0 calc(100% - var(--map)) calc(100% - var(--map)))}50%{clip-path:inset(0 0 calc(100% - var(--map)) 0)}100%{clip-path:inset(0)}}
+@media(orientation:portrait){.split #hud,.split #end{right:0;top:33.334vh}.split #map{width:100vw;height:33.334vh}}
+
+/* The control panel: worn steel and lamps, built from the pieces in img/. A lit key is one that is on. Every piece keeps its
+   corners and stretches in between (border-image), so it fits any size. */
+#console{--cream:#dccfae;--amber:#ffb427;position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(1100px,calc(100% - 16px));display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:2px;padding:2px;background:#0c0e0f;border-radius:7px;box-shadow:0 3px 14px #000a;color:var(--cream);font:600 16px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#console section{position:relative;padding:8px 16px;border:1px solid #0000;border-image:url(img/panel.webp) 40 fill/16px stretch}
+#extra{display:contents}
+#plate{grid-area:1/1/2/6}#read{grid-area:1/6/2/17}#outline{grid-area:1/17/2/21}#engine{grid-area:2/1/3/9}#rudder{grid-area:2/9/3/17}#thrust{grid-area:2/17/4/21}#view-sel{grid-area:3/1/4/9}#play{grid-area:3/9/4/17}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;height:18px;margin-bottom:4px;font-size:17px;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.top b{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.top>*{display:flex;align-items:center;gap:5px}
+#console kbd,.key kbd{margin:0;min-width:17px;padding:2px 4px 3px;border:1px solid #8e8872;border-radius:3px;font:500 11px/1 Barlow,sans-serif;text-align:center;color:var(--cream);opacity:1;text-transform:none;letter-spacing:0}
+.key{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 6px;border:1px solid #0000;border-image:url(img/key-off.webp) 19 fill/7px stretch;color:#dccfae;font:600 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.key:hover:enabled:not(.on){filter:brightness(1.5)}.key:active:enabled{transform:translateY(1px)}.key:disabled{opacity:.4;cursor:default}#hud .key:focus-visible{outline:2px solid #ffd98a;outline-offset:0}
+.key.on{border-image-source:url(img/key-lit.webp);color:#2b1600;box-shadow:0 0 15px #ff9a0099;z-index:1}.key.on kbd{color:inherit;border-color:#2b1600a0}
+.key.red{border-image-source:url(img/red-off.webp);filter:brightness(.8)}.key.green{border-image-source:url(img/green-off.webp);filter:brightness(.8)}
+.key.red.on{border-image-source:url(img/red-lit.webp);box-shadow:0 0 15px #ff2a1a99}.key.green.on{border-image-source:url(img/green-lit.webp);box-shadow:0 0 15px #1fe04a88}.key.red.on,.key.green.on{color:#fff3d6;filter:brightness(1.35)}.key.red:hover:enabled:not(.on),.key.green:hover:enabled:not(.on){filter:brightness(1.15)}
+/* fetch the lit pieces beforehand, so no key goes blank the first time it is pressed */
+body::after{content:"";position:fixed;left:-9px;width:1px;height:1px;background:url(img/key-lit.webp),url(img/red-lit.webp),url(img/green-lit.webp),url(img/red-off.webp),url(img/green-off.webp),url(img/key-off.webp),url(img/panel.webp),url(img/view.webp),url(img/plate.webp),url(img/cell.webp),url(img/cap.webp),url(img/scale.webp),url(img/knob.webp)}
+.key svg{width:13px;height:13px;fill:currentColor;flex:none}
+#console #plate{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px 0 15px;border-image:url(img/plate.webp) 40 243 40 40 fill/16px 98px 16px 16px stretch}
+#plate>div{line-height:1.05;text-transform:uppercase;white-space:nowrap}#shipName{display:block;font-size:19px;font-weight:700;letter-spacing:.02em}#shipKind{font-size:15px;opacity:.85}#horn{width:92px;font-size:18px;text-transform:uppercase}.key.small{display:none}
+/* the glass windows: each has half a frame on either side, the ends get the other half */
+#read{position:relative;display:flex;padding:0 6px;min-height:52px}#read::before,#read::after{content:"";position:absolute;top:0;bottom:0;left:0;width:6px;background:url(img/cap.webp) 0/100% 100%}#read::after{left:auto;right:0;transform:scaleX(-1)}
+#read>div{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:1px 7px 0;border:1px solid #0000;border-image:url(img/cell.webp) 28 fill/11px stretch;color:var(--amber);font-size:14px;line-height:1;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+#read b{display:flex;align-items:flex-start;gap:3px;height:1em;font-size:21px;line-height:1;filter:drop-shadow(0 0 4px #ff8a00aa)}#read b i{font:600 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:none;align-self:flex-end}#read b i.up{align-self:flex-start;font-size:22px;margin-top:-2px}
+.seg{display:block;height:1em;fill:currentColor}.seg .dim{opacity:.09}.wind{display:flex;align-items:center;gap:7px}#windarrow{width:19px;height:19px}
+#read .bad{color:#ff5a45}#read .bad b{filter:drop-shadow(0 0 5px #ff2010cc)}#read .good{color:#5ff08a}#read .good b{filter:drop-shadow(0 0 4px #18d050aa)}
+#console #outline{display:flex;align-items:center;gap:4px;padding:0 14px;text-transform:uppercase}#outline span{flex:1;font-size:16px;line-height:1.05}#outline .key{min-width:50px;text-transform:uppercase}
+#tele,#views,#time{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin:0 -5px}#tele .key{min-height:40px;padding:0}
+.keys{display:flex;justify-content:space-between;align-items:center;height:17px;margin-top:3px;font-size:15px;text-transform:uppercase;letter-spacing:.02em}.keys span{display:flex;align-items:center;gap:5px}
+#gauge{position:relative;height:44px;margin:0 -5px;background:url(img/scale.webp) 0/100% 100%}
+#needle{position:absolute;top:9px;bottom:9px;left:calc(28px + (100% - 56px)*var(--at,.5));width:4px;margin-left:-2px;border-radius:2px;background:#ffd24a;box-shadow:0 0 7px 2px #ffae00}
+#helm{-webkit-appearance:none;appearance:none;position:absolute;left:8px;top:0;width:calc(100% - 16px);height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+#helm::-webkit-slider-runnable-track{height:44px;background:none}#helm::-moz-range-track{background:none}
+#helm::-webkit-slider-thumb{-webkit-appearance:none;width:40px;height:44px;border:0;background:url(img/knob.webp) 0/100% 100%;filter:drop-shadow(0 2px 3px #000c)}
+#helm::-moz-range-thumb{width:40px;height:44px;border:0;border-radius:0;background:url(img/knob.webp) 0/100% 100%}#helm:focus-visible{outline:2px solid #ffd98a}
+#thrust{display:flex;flex-direction:column}#thrust .top b{color:var(--amber);font-size:14px}
+.pair{flex:1;display:grid;grid-template-columns:auto 1fr 1fr;grid-template-rows:20px 1fr 1fr;border:1px solid #5a5646;margin:0 -4px;text-transform:uppercase;font-size:15px}.pair>*{display:flex;align-items:center;justify-content:center;padding:3px 7px}.pair>:nth-child(n+4){border-top:1px solid #5a5646}.pair>:not(:nth-child(3n+1)){border-left:1px solid #5a5646}.pair .key{flex:1;min-height:36px;min-width:38px;max-width:64px;font-size:21px;touch-action:none}.hold .a{display:none;font-size:15px}
+#console #view-sel{padding-left:30px;padding-bottom:13px;border-image:url(img/view.webp) 48 46 40 64 fill/19px 18px 16px 26px stretch}#views{grid-template-columns:repeat(4,minmax(0,1fr))}#views .key,#play .key,#time .key{min-height:36px;text-transform:uppercase}.top svg{width:20px;height:14px;fill:currentColor}
+#play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:0 24px}#play>div+div{position:relative}#play>div+div::before{content:"";position:absolute;left:-13px;top:4px;bottom:4px;width:1px;background:#5a5646}#sway{display:grid;grid-template-columns:1fr 1.2fr;gap:3px;margin:0 -5px}#time{grid-template-columns:repeat(5,minmax(0,1fr))}#time .key{padding:0;text-transform:none}
+
+#menu,#trip,#end{position:fixed;inset:0;overflow:auto;display:flex}
+/* the menu has a light shade that fades out slowly, with no visible edge, all the way across the ship; on a phone it is even, as the text is as wide as the screen */
+#menu,#trip{color:#fff}#menu{background:linear-gradient(90deg,#17242ab8,#17242ab0 15%,#17242a96 30%,#17242a70 44%,#17242a48 57%,#17242a26 69%,#17242a0f 81%,#17242a04 91%,#17242a00)}#menu h1,#menu p,#keys,#menu .site-credit{text-shadow:0 1px 3px #17242a80}@media(max-width:860px){#menu{background:#17242a80}}
+/* Explore has no shade: there the white text carries its own dark edge */
+#trip h1,#trip h2,#trip h3,#trip p{text-shadow:0 0 2px #17242a,0 1px 3px #17242ae6,0 0 12px #17242ab3,0 0 24px #17242a80}
+#menu>div,#trip>div{margin:auto 0;padding:28px clamp(18px,6vw,84px);width:min(1080px,100%)}
+/* the titles are lettered like the name on the container ship */
+h1{font-weight:700;font-size:min(10vw,clamp(36px,5vw,64px));line-height:1;margin:0 0 14px;letter-spacing:.17em;text-transform:uppercase}
+#menu p,#trip p{margin:0 0 16px;max-width:66ch;font-size:13.6px}
+#levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:6px 14px;margin:0 0 16px}#credit{font-size:13px!important;max-width:none!important;margin:14px 0 0!important}
+/* the rights line of the whole site (/credit.js), here as one more paragraph of the small print */
+#menu .site-credit{margin:8px 0 0;padding:0 0 env(safe-area-inset-bottom);text-align:left;-webkit-font-smoothing:auto;font:13px/1.45 Barlow,"Segoe UI",sans-serif;letter-spacing:0;color:#fff;opacity:1}
+#levels button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;text-align:left;background:var(--panel);color:var(--ink);padding:7px 18px 8px;border-radius:4px;min-height:54px}
+/* on a computer the menu keeps to the left half, and the ship has the right half to herself */
+@media(min-width:861px){#menu>div{width:50vw;padding:20px 12px 20px clamp(18px,3vw,44px)}#levels{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#levels button{padding:7px 10px 8px}#levels em{display:none}}
+@media(min-width:861px) and (max-width:1240px){#levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#levels button.tug{grid-column:1/-1;background:var(--hull);color:#1c0d05}
+#levels button:hover:enabled{filter:brightness(1.08)}#levels button:disabled{cursor:progress;opacity:.75}
+/* 13px is the smallest text on the menu screens, the same as the small print */
+#levels b{font-size:18.4px;line-height:1.1;font-weight:600}#levels span{grid-column:1;font-size:13px}#levels em{grid-column:2;grid-row:1/3;font-style:normal;font-size:13px;text-align:right}
+#keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 24px;margin:0;font-size:13px}
+#keys div{display:flex;gap:10px;justify-content:space-between;border-bottom:1px solid #ffffff40;padding:3px 0}#keys dt{margin:0}#keys dd{margin:0;font-weight:600;white-space:nowrap}
+#trip h2{margin:0 0 7px;font-size:16.8px;font-weight:600;line-height:1.2}#trip h3{margin:0 0 5px;font-size:13px;font-weight:500}
+#trip{--panelw:min(620px,50vw)}#trip>div{padding:18px 18px 18px clamp(18px,3vw,44px);width:var(--panelw)}#trip h1{font-size:36.8px;margin-bottom:6px}#trip p{font-size:13px;margin-bottom:12px}#trip section{margin:0 0 12px}#trip .picks button{padding:6px 11px 7px;min-height:42px}#trip .picks b{font-size:14.4px}#trip .picks span{font-size:13px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:5px}.head h2{margin:0!important}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:6px}.picks+h3{margin-top:9px}#tripBoat{grid-template-columns:repeat(3,minmax(0,1fr))}#tripTime,#tripWeather{grid-template-columns:repeat(3,minmax(0,1fr))}#tripShore,#tripSea{grid-template-columns:repeat(4,minmax(0,1fr))}
+.picks button{text-align:left;background:var(--panel);color:var(--ink);padding:8px 13px 9px;border-radius:4px;min-height:44px}.picks b{display:block;font-size:20px;line-height:1.1;font-weight:600}.picks span{display:block;font-size:14px;line-height:1.25;margin-top:2px}
+.picks button:hover:enabled:not([aria-pressed=true]){background:#fff}.picks button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:inset 0 0 0 3px var(--hull)}.picks button:disabled{cursor:default;background:#efede4b0}#trip button:focus-visible{outline-color:#fff}
+#tripActs{display:flex;gap:8px;margin:0 -10px;padding:8px 10px 10px;position:sticky;bottom:0}#tripActs.over button{box-shadow:0 2px 14px #17242acc}/* only while choices pass underneath */#tripActs button{min-height:52px;padding:0 26px;border-radius:4px;background:var(--panel);color:var(--ink);font:600 16.8px/1 "Barlow Condensed","Arial Narrow",sans-serif}#tripActs #tripGo{background:var(--hull);color:#1c0d05;min-width:190px}
+#tripMapOpen,#tripMapClose{min-height:42px;padding:0 16px;border-radius:4px;background:var(--panel);color:var(--ink);font:600 14.4px/1 "Barlow Condensed","Arial Narrow",sans-serif}#tripMapOpen:hover,#tripMapClose:hover{background:#fff}
+#tripMap{position:fixed;inset:0;background:#17242af5;color:#fff;display:flex;flex-direction:column;gap:10px;padding:14px clamp(12px,3vw,36px)}#tripMap .head{margin:0}#tripMap h2{font-size:22.4px;font-weight:600;line-height:1.1}#tripMap p{margin:0;font-size:13px}#sheet{flex:1;min-height:0;overflow:auto;border-radius:4px}#sheet>div{position:relative;min-width:900px;min-height:560px;height:100%}#sheet canvas{position:absolute;inset:0;width:100%;height:100%}
+#pins button{position:absolute;transform:translate(-50%,-50%);min-height:30px;padding:4px 11px 5px;border-radius:4px;background:var(--hull);color:#1c0d05;font:600 14.4px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap;box-shadow:0 1px 5px #0006}#pins button:hover:enabled{filter:brightness(1.12)}#pins button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:0 0 0 3px var(--hull)}#pins button:disabled{background:#c9c3b2;color:#55524a;cursor:default;box-shadow:none}#pins button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media(max-width:900px){#tripShore,#tripSea{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){#tripBoat{grid-template-columns:repeat(2,minmax(0,1fr))}#trip{--panelw:100vw}#trip>div{padding-top:36vh;margin-top:0}}
+#leavebar{display:none;justify-self:start}.paused #leavebar{display:block}#leavebar button{padding:0 20px;min-height:42px;font-size:17px}
+#end{background:#17242a80;padding:16px}
+#end>div{margin:auto;background:var(--panel);border-radius:6px;width:min(460px,100%);padding:24px 28px 26px;box-shadow:0 6px 0 #b9b4a2}
+h2{font-size:42px;line-height:1.02;margin:0 0 6px;font-weight:700}#end p{margin:0 0 14px}
+#stars{display:flex;gap:6px;margin-bottom:12px}#stars svg{width:44px;height:44px;fill:#d3cebd}#stars svg.on{fill:var(--hull)}
+#end table{width:100%;border-collapse:collapse;margin-bottom:18px}#end td{border-top:1px solid var(--rule);padding:6px 0}#end td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}#end tr:last-child td{font-size:20px;font-weight:600;border-top:2px solid var(--ink)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{flex:1 1 120px;min-height:48px;border-radius:4px;background:#dcd8c9;font-weight:600}.acts button.main{background:var(--hull);color:#1c0d05}
+#flash{position:fixed;inset:0;background:var(--port);opacity:0;pointer-events:none;transition:opacity .5s}
+
+/* on a computer: the panel at the left, the map in the corner at the right, equally high */
+.corner{--map:241px}.corner #console{left:0;bottom:0;transform:none;width:100%;padding:0;border-radius:0}.dock #console{width:calc(100% - var(--map));height:var(--map);grid-template-rows:auto 1fr auto}.dock #side{right:0;top:auto;bottom:0}.dock #chart{border-radius:0;box-shadow:none}.dock #left{width:min(400px,calc(100% - 28px))}
+.corner.narrow #console{bottom:0;width:100%}
+/* squeezed, by a small window or the enlarged map: pause and resume show only their signs, and the speed keys get the room */
+.snug #sway span,.split #sway span{display:none}.snug #sway svg,.split #sway svg,#pauseS svg{width:16px;height:16px}.snug #play,.split #play{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}.snug #sway,.split #sway{grid-template-columns:1fr 1fr}
+.snug #console section{padding-inline:14px}.snug .key{font-size:15px;padding:0 3px;gap:4px}.snug #tele .key{letter-spacing:-.02em}.snug #console #view-sel{padding-left:29px}.snug #horn{width:74px}.snug #shipName{font-size:15px}.snug #shipKind{font-size:13px}.snug #console #plate{padding-left:13px}.snug #read>div{font-size:12px;padding-inline:4px}.snug #read b{font-size:21px}.snug #console #outline{padding:0 12px}.snug #outline span{font-size:14px}.snug #outline .key{min-width:40px}
+.narrow #hud,.low #hud{padding:8px}.narrow #left{left:8px;top:8px;width:min(400px,calc(100% - 24px - var(--map)));gap:5px}.narrow #radio{padding:8px 11px;font-size:14px}
+.narrow #side,.low #side{right:8px;top:8px}
+.narrow.split #side{width:118px}.narrow.split #left{width:min(400px,calc(100% - 142px))}
+/* small screens: the controls stay out, and view, speed and outline come up when asked for */
+.narrow #console,.low #console{bottom:4px;width:calc(100% - 8px)}.narrow kbd,.low kbd,.narrow .keys,.low .keys{display:none}
+.narrow .key.small,.low .key.small{display:flex}.narrow #plate>div,.low #plate>div{display:none}.narrow #console #plate,.low #console #plate{gap:4px;padding:6px 12px;border-image:url(img/panel.webp) 40 fill/14px stretch}.narrow #plate .key,.low #plate .key{flex:1 1 0;width:auto;font-size:16px}
+.narrow #extra,.low #extra{position:absolute;left:0;right:0;bottom:calc(100% + 4px);display:none;gap:2px;padding:2px;background:#0c0e0f;border-radius:7px;box-shadow:0 3px 14px #000a;z-index:3}.more.narrow #extra,.more.low #extra{display:grid}.narrow #extra>*,.low #extra>*{grid-area:auto}
+.narrow #console #outline{min-height:60px}.narrow #views .key,.narrow #time .key,.narrow #play .key{min-height:42px}
+.narrow #read{grid-area:1/1/2/21;min-height:52px}.narrow #engine{grid-area:2/1/3/21}.narrow #rudder{grid-area:3/1/4/11}.narrow #thrust{grid-area:3/11/4/21}.narrow #plate{grid-area:4/1/5/21}
+.narrow #console section{padding:10px 15px;border-image-width:15px}#read u{text-decoration:none}.narrow #read u,.low #read u{display:none}.narrow #console #view-sel{padding:12px 16px 15px 34px}.narrow #read>div,.low #read>div{padding:1px 2px 0;font-size:12px;letter-spacing:0;border-image-width:10px}.narrow #read b,.low #read b{font-size:20px}.narrow #read b i,.low #read b i{font-size:14px}
+.narrow .top{height:18px;margin-bottom:5px;font-size:16px}.narrow .top b{font-size:15px}.narrow #tele .key{min-height:46px}
+.narrow .pair,.low .pair{border:0;margin:0 -4px;grid-template-rows:none;gap:2px;font-size:14px}.narrow .pair>:nth-child(-n+3),.low .pair>:nth-child(-n+3){display:none}.narrow .pair>*,.low .pair>*{border:0!important;padding:0}.narrow .pair>span,.low .pair>span{justify-content:start;padding-right:5px}.narrow .pair .key{min-height:42px;max-width:none}
+.hold .t{display:none}.narrow .hold .k,.narrow .hold .a,.low .hold .k,.low .hold .a{display:none}.narrow .hold .t,.low .hold .t{display:inline;font-size:15px}
+.narrow #rudder{display:flex;flex-direction:column}.narrow #gauge{margin-block:auto}
+.low #left{left:8px;top:8px;width:min(330px,calc(100% - 24px - var(--map)));gap:4px}.low #radio{padding:6px 10px 7px;font-size:13px}.low #radio b{font-size:15px;line-height:1.2}
+.low #read{grid-area:1/1/2/12;min-height:46px}.low #plate{grid-area:1/12/2/21}.low #console #plate{padding:3px 10px}.low #plate .key{min-height:38px}.low #engine{grid-area:2/1/3/10}.low #rudder{grid-area:2/10/3/15}.low #thrust{grid-area:2/15/3/21}
+.low #console section{padding:8px 15px;border-image-width:13px}.low #read>div{gap:2px;border-image-width:8px}.low .top{height:15px;margin-bottom:4px;font-size:14px}.low .top b{font-size:14px}.low #tele .key{min-height:74px;font-size:15px}.low #gauge{margin-top:14px}.low .pair .key{min-height:36px;max-width:none}
+.low #extra{grid-template-columns:1.6fr 1fr}.low #view-sel{order:-1}.low #console #view-sel{padding:9px 14px 13px 34px}.low #console #play{grid-column:1/3}
+.low.split #left{width:min(330px,calc(100% - 16px))}.low.split #tele .key,.low.split #plate .key{font-size:13px;gap:0}.low.split #console section{padding-inline:11px}.low.split #rudName{display:none}.low.split #read>div{font-size:10px}.low.split #read b{font-size:16px}
+@media(orientation:portrait){.narrow.split #left{width:min(400px,calc(100% - 16px))}}
+@media(max-height:640px){.narrow #extra{bottom:0}.narrow #radio{font-size:13px;line-height:1.3}}
+@media(max-height:499px){.narrow.split #slot{display:none}}      /* no room for more beside the map on a small phone */
+@media(max-width:520px){#keys{grid-template-columns:1fr}}
+@media(hover:none) and (pointer:coarse){#keys,kbd,.keys{display:none!important}.hold .k{display:none}.hold .a{display:inline}}
+@media(prefers-reduced-motion:reduce){#flash{transition:none}.split #map{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the harbour"></canvas>
+<div id="flash"></div>
+
+<div id="hud" hidden>
+  <div id="left">
+    <div id="slot"><div id="radio" role="status"><b id="who"></b><p id="msg"></p></div></div>
+    <div id="leavebar"><button id="leave" class="key">Back to the menu</button></div>
+  </div>
+  <div id="side">
+    <div id="map"><canvas id="chart" aria-label="Chart with your ship, the berth and the predicted track"></canvas>
+      <button id="size" aria-label="Enlarge map" aria-expanded="false" title="Enlarge map (M)"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="out" d="M11 2h5v5M16 2l-6 6M7 16H2v-5M2 16l6-6"/><path class="in" d="M10 3v5h5M10 8l6-6M8 15v-5H3M8 10l-6 6"/></svg></button>
+      <div id="zoom" role="group" aria-label="Map zoom"><button id="zin" aria-label="Zoom map in" title="Zoom map in (+)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12"/></svg></button><button id="zout" aria-label="Zoom map out" title="Zoom map out (-)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9h12"/></svg></button></div>
+      <button id="locate" aria-label="Centre map on your ship" title="Centre map on your ship" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5"/><path d="M9 1v5M9 12v5M1 9h5M12 9h5"/></svg></button></div>
+  </div>
+  <div id="console">
+    <section id="plate"><div><span id="shipName"></span><span id="shipKind"></span></div><button id="horn" class="key" title="Sound the horn (H)">Horn<kbd>H</kbd></button><button id="pauseS" class="key small red"></button><button id="more" class="key small" aria-expanded="false" aria-controls="extra">View, speed</button></section>
+    <div id="read"></div>
+    <section id="engine">
+      <div class="top"><span>Engine<kbd>W</kbd><kbd>S</kbd></span><b id="orderName"></b></div>
+      <div id="tele"></div>
+      <div class="keys" aria-hidden="true"><span>◄ Astern<kbd>S</kbd></span><span><kbd>W</kbd>Ahead ►</span></div>
+    </section>
+    <section id="rudder">
+      <div class="top"><label for="helm">Rudder</label><b id="rudName"></b></div>
+      <div id="gauge"><i id="needle"></i><input id="helm" type="range" min="-35" max="35" step="1" value="0"></div>
+      <div class="keys" aria-hidden="true"><span><kbd>A</kbd>Port</span><kbd>Space</kbd><span>Stbd<kbd>D</kbd></span></div>
+    </section>
+    <section id="thrust">
+      <div class="top"><span>Thrusters</span><b id="tugName"></b></div>
+      <div class="pair"><span></span><span>Port</span><span>Stbd</span>
+        <span>Bow</span><div><button class="key hold" data-k="bow" data-v="-1" aria-label="Bow to port (Q)"><span class="k">Q</span><span class="a">◄</span><span class="t">Port</span></button></div><div><button class="key hold" data-k="bow" data-v="1" aria-label="Bow to starboard (E)"><span class="k">E</span><span class="a">►</span><span class="t">Stbd</span></button></div>
+        <span>Stern</span><div><button class="key hold" data-k="tug" data-v="-1" aria-label="Stern to port (X)"><span class="k">X</span><span class="a">◄</span><span class="t">Port</span></button></div><div><button class="key hold" data-k="tug" data-v="1" aria-label="Stern to starboard (C)"><span class="k">C</span><span class="a">►</span><span class="t">Stbd</span></button></div>
+      </div>
+    </section>
+    <div id="extra">
+      <section id="outline" role="group" aria-label="Course outline" title="Show where she is heading, on the water and on the map (L)"><span>Course outline</span><button id="outOn" class="key">On</button><button id="outOff" class="key">Off</button></section>
+      <section id="view-sel">
+        <div class="top"><span><svg viewBox="0 0 20 14" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h12v12H1zM7 4a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM14 6l5-4v10l-5-4z"/></svg>View selector<kbd>V</kbd></span></div>
+        <div id="views" role="group" aria-label="View"><button class="key" data-v="0" title="Follow her from behind (1)">Chase</button><button class="key" data-v="1" title="Look out from the bridge (2)">Bridge</button><button class="key" data-v="2" title="Look straight down on her (3)">Above</button><button class="key" data-v="3">Quay</button></div>
+      </section>
+      <section id="play">
+        <div><div class="top"><span>Playback<kbd>P</kbd></span></div><div id="sway"><button id="pause" class="key red" title="Pause (P)" aria-label="Pause"><span>Pause</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg></button><button id="resume" class="key green" title="Resume (P)" aria-label="Resume"><span>Resume</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5L14 8 3.5 14.5z"/></svg></button></div></div>
+        <div><div class="top"><span>Time speed<kbd>,</kbd><kbd>.</kbd></span></div><div id="time" role="group" aria-label="Time speed"><button class="key" data-x="0.1">0.1×</button><button class="key" data-x="0.5">0.5×</button><button class="key" data-x="1">1×</button><button class="key" data-x="2">2×</button><button class="key" data-x="5">5×</button></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="menu"><div>
+  <h1>Trondheim port</h1>
+  <p>Press Explore to sail where you like, in the boat and weather you choose. Or take on a mission: bring the coastal express or a 306 metre cruise ship in from the fjord and lay her alongside, or take the tourist boat to Munkholmen. Big ships take a long time to turn and even longer to stop.</p>
+  <div id="levels"></div>
+  <dl id="keys">
+    <div><dt>Engine ahead, astern</dt><dd>W, S</dd></div><div><dt>Rudder port, starboard</dt><dd>A, D</dd></div>
+    <div><dt>Rudder midships</dt><dd>Space</dd></div><div><dt>Bow thruster</dt><dd>Q, E</dd></div>
+    <div><dt>Stern tug or thruster</dt><dd>X, C</dd></div><div><dt>View, look around</dt><dd>V or 1 to 4, drag</dd></div>
+    <div><dt>Horn, sound, map, outline</dt><dd>H, O, M, L</dd></div><div><dt>Pause, restart</dt><dd>P, R</dd></div>
+    <div><dt>Zoom the map</dt><dd>+, −, wheel</dd></div><div><dt>Time slower, faster</dt><dd>Comma, full stop</dd></div>
+  </dl>
+  <p id="credit">Map data © OpenStreetMap contributors and Overture Maps Foundation, under the Open Database Licence. Terrain from AWS Terrain Tiles, with data from Kartverket and others. Berths, moored ships and traffic are made up. Not for navigation.</p>
+</div></div>
+
+<div id="trip" hidden><div>
+  <h1>Explore</h1>
+  <p>Trondheim as you like it. There is nothing to win and nothing to break, so go wherever you want.</p>
+  <section aria-labelledby="tb"><h2 id="tb">Your vessel</h2><div class="picks" id="tripBoat"></div></section>
+  <section aria-labelledby="tt"><h2 id="tt">Time of day</h2><div class="picks" id="tripTime"></div></section>
+  <section aria-labelledby="tw"><h2 id="tw">Weather</h2><div class="picks" id="tripWeather"></div></section>
+  <section aria-labelledby="ts"><div class="head"><h2 id="ts">Where to start</h2><button type="button" id="tripMapOpen">Choose on the map</button></div><h3>At the shore</h3><div class="picks" id="tripShore"></div><h3>Out on the water</h3><div class="picks" id="tripSea"></div></section>
+  <div id="tripActs"><button id="tripGo">Set off</button><button id="tripBack">Back</button></div>
+</div></div>
+
+<div id="tripMap" hidden role="dialog" aria-modal="true" aria-labelledby="tm">
+  <div class="head"><div><h2 id="tm">Where do you want to start?</h2><p id="tripMapNote"></p></div><button type="button" id="tripMapClose">Close</button></div>
+  <div id="sheet"><div><canvas id="tripChart" aria-hidden="true"></canvas><div id="pins"></div></div></div>
+</div>
+
+<div id="end" hidden role="dialog" aria-labelledby="endTitle"><div>
+  <h2 id="endTitle"></h2><div id="stars"></div><p id="endText"></p><table id="endTable"></table><div class="acts" id="endActs"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script src="js/trondheim.js"></script>
+<script src="js/coast.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/models.js"></script>
+<script src="js/nordlys.js"></script>
+<script src="js/apex.js"></script>
+<script src="js/afloat.js"></script>
+<script src="js/munkholmen.js"></script>
+<script src="js/nyhavna.js"></script>
+<script src="js/brattora.js"></script>
+<script src="js/stasjon.js"></script>
+<script src="js/lade.js"></script>
+<script src="js/rails.js"></script>
+<script src="js/shore.js"></script>
+<script src="js/rosenborg.js"></script>
+<script src="js/solsiden.js"></script>
+<script src="js/pirene.js"></script>
+<script src="js/kaia.js"></script>
+<script src="js/transitt.js"></script>
+<script src="js/dahls.js"></script>
+<script src="js/clarion.js"></script>
+<script src="js/ladekaia.js"></script>
+<script src="js/ila.js"></script>
+<script src="js/hillroads.js"></script>
+<script src="js/nidaros.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

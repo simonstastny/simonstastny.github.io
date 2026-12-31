@@ -301,10 +301,29 @@ def rodokmen():
                        "#8b45f0")
 
 
+def trondheim_port():
+    # a picture from the game itself: Celebrity Apex off the Turistkai in the evening
+    return fonts("family=Barlow+Condensed:wght@700&family=Barlow:wght@500") + MONO, f"""
+body {{ background: #17242a url("{asset('og/trondheim-port-scene.jpg')}") center / cover; color: #fff; }}
+body::before {{ content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #17242af0, #17242ac0 38%, #17242a00 68%); }}
+.text {{ position: absolute; left: 76px; top: 0; bottom: 30px; width: 470px; display: flex; flex-direction: column; justify-content: center; }}
+h1 {{ font: 700 136px/0.88 "Barlow Condensed"; letter-spacing: -0.01em; }}
+p {{ margin-top: 28px; font: 500 30px/1.35 "Barlow"; text-wrap: pretty; }}
+.site {{ left: 76px; right: auto; color: #d5dcdc; }}
+""", """
+<div class="text">
+  <h1>Trondheim port</h1>
+  <p>Bring big ships in from the fjord and lay them alongside, in the real harbour of Trondheim.</p>
+</div>
+<span class="site">simonstastny.cz</span>
+"""
+
+
 CARDS = {
     "home": home, "podvodnik": podvodnik, "secret-hitler": secret_hitler, "today": today,
     "praggle": praggle, "okreska": okreska, "horni-dolni": horni_dolni, "pragrep": pragrep,
     "czech-grepublic": czech_grepublic, "waffles": waffles, "clustra": clustra, "rodokmen": rodokmen,
+    "trondheim-port": trondheim_port,
 }
 
 

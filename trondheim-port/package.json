@@ -1,0 +1,10 @@
+{
+  "name": "trondheim-port",
+  "private": true,
+  "description": "Tools and tests only. The game itself needs no install: open index.html.",
+  "scripts": {
+    "test": "node test/autopilot.js && node test/tug.js 1000 && node test/push.js && node test/nordlys.js && node test/apex.js && node test/missions.js",
+    "camera": "node tools/camera.js"
+  },
+  "devDependencies": { "playwright": "^1.56.0", "three": "0.160.1" }
+}
