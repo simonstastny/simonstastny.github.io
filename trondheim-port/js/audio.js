@@ -31,6 +31,11 @@
       o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.5); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); o.connect(g).connect(master); o.start(t); o.stop(t + 0.75);
       const n = noise(1), f = ctx.createBiquadFilter(), h = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = 330; f.Q.value = 3; h.gain.setValueAtTime(a * 1.6, t); h.gain.exponentialRampToValueAtTime(0.001, t + 0.9); n.connect(f).connect(h).connect(master); n.start(t);
     },
+    /** A steel buoy struck by a hull: a dull blow, and the hollow float ringing after it. */
+    clang(force) {
+      this.thud(force * 0.7); if (!ctx) return; const t = ctx.currentTime, a = Math.min(0.3, 0.05 + force * 0.25);
+      for (const [f, k, d] of [[186, 1, 1.5], [411, 0.6, 1.1], [697, 0.35, 0.7], [1130, 0.18, 0.4]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a * k, t); g.gain.exponentialRampToValueAtTime(0.0005, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.05); }
+    },
     toggle() { muted = !muted; if (ctx) master.gain.value = muted ? 0 : 0.7; return muted; },
   };
 })();

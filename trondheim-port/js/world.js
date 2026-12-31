@@ -61,7 +61,7 @@
   }
 
   function create(scene, renderer, extraLamps) {
-    const W = { scene, U: { uTop: { value: new T.Color() }, uMid: { value: new T.Color() }, uLow: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3() }, uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uSwell: { value: 0 }, uSea: { value: new T.Vector2(560, 900) }, uShore: { value: null }, uShoreOn: { value: 0 }, uTime: { value: 0 } } };
+    const W = { scene, U: { uFog: { value: 0 }, uTop: { value: new T.Color() }, uMid: { value: new T.Color() }, uLow: { value: new T.Color() }, uSun: { value: new T.Color() }, uSunDir: { value: new T.Vector3() }, uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uSwell: { value: 0 }, uSea: { value: new T.Vector2(560, 900) }, uShore: { value: null }, uShoreOn: { value: 0 }, uTime: { value: 0 } } };
     const hidden = W.noReflect = [];
     W.wave = (x, z, t) => { let h = 0; for (const [kx, kz, w, a] of SWELL) h += a * Math.sin(kx * x + kz * z - w * t); return h * W.U.uSwell.value * Math.min(0.12 + 0.88 * ss(W.U.uSea.value.x, W.U.uSea.value.y, z), W.U.uShoreOn.value ? lee(x, z) : 1); };
     const lee = (x, z) => { const M = W.shoreMap, u = Math.max(0, Math.min(M.nx - 1.001, (x - SHORE.x) / SHORE.s - 0.5)), v = Math.max(0, Math.min(M.nz - 1.001, (z - SHORE.z) / SHORE.s - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j, g = (p, q) => M.d[(q * M.nx + p) * 4] / 255; return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - c) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * c; };
@@ -94,7 +94,7 @@
 
     /* water, with a mirrored render of the scene */
     const rt = new T.WebGLRenderTarget(1024, 512, { type: T.HalfFloatType }), mirror = new T.PerspectiveCamera(), texM = new T.Matrix4();
-    const wu = { ...W.U, uDeep: { value: new T.Color() }, uN: { value: normalTexture() }, uR: { value: rt.texture }, uM: { value: texM }, uMirror: { value: 1 }, uFog: { value: 0 }, uFogC: { value: new T.Color() }, uChop: { value: 1 }, uFoam: { value: 0.3 } };
+    const wu = { ...W.U, uDeep: { value: new T.Color() }, uN: { value: normalTexture() }, uR: { value: rt.texture }, uM: { value: texM }, uMirror: { value: 1 }, uFogC: { value: new T.Color() }, uChop: { value: 1 }, uFoam: { value: 0.3 } };
     const rings = 110, segs = 256, wp = [], wi = [];              // disc that follows the camera, finer close by
     for (let i = 0; i <= rings; i++) for (let j = 0; j < segs; j++) { const r = i ? 3 * Math.pow(4000, i / rings) : 0, a = j / segs * 6.28318; wp.push(Math.cos(a) * r, 0, Math.sin(a) * r); if (i < rings) { const p = i * segs + j, q = i * segs + (j + 1) % segs; wi.push(p, q, p + segs, q, q + segs, p + segs); } }
     const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setIndex(wi);
@@ -229,7 +229,7 @@
       lg.attributes.color.needsUpdate = true;
       if ((poolT -= dt) <= 0) { poolT = 0.5; choosePools(focus); }
       W.pools.forEach((l, i) => { v.set(...l.p); if (l.obj) l.obj.localToWorld(v); Mat.U.uPp.value[i].set(v.x, v.y, v.z, l.r); });
-      W.buoys.forEach((b, i) => { b.position.y = Math.sin(t * 1.3 + i) * 0.35 + W.wave(b.position.x, b.position.z, t); const { x, z } = b.position, lean = (dx, dz) => (W.wave(x + dx, z + dz, t) - W.wave(x - dx, z - dz, t)) / 6 * 1.4; b.rotation.x = b.userData.sunk ? 1.1 : Math.sin(t * 1.1 + i * 2) * 0.07 - lean(0, 3); b.rotation.z = Math.cos(t * 0.9 + i) * 0.07 + lean(3, 0); });
+      W.buoys.forEach((b, i) => { b.position.y = Math.sin(t * 1.3 + i) * 0.35 + W.wave(b.position.x, b.position.z, t); const { x, z } = b.position, lean = (dx, dz) => (W.wave(x + dx, z + dz, t) - W.wave(x - dx, z - dz, t)) / 6 * 1.4; const h = b.userData.heel || { hx: 0, hz: 0, dip: 0 }; b.position.y -= h.dip; b.rotation.x = Math.sin(t * 1.1 + i * 2) * 0.07 - lean(0, 3) + h.hz; b.rotation.z = Math.cos(t * 0.9 + i) * 0.07 + lean(3, 0) - h.hx; });
       W.gulls.forEach((g, i) => { const a = t * g.userData.w + i * 1.3, r = g.userData.r; g.position.set(focus.x + g.userData.x + Math.cos(a) * r, g.userData.y + Math.sin(a * 2) * 4, focus.z + Math.sin(a) * r); g.rotation.set(0, -a - Math.PI * (g.userData.w > 0 ? 1 : 0), 0.3); const f = Math.sin(t * 7 + i) * 0.55; g.children[0].rotation.z = f; g.children[1].rotation.z = -f; });
     };
     return W;
@@ -240,7 +240,7 @@
   function placeBuoys(W, list) {
     W.buoys = list.map(([x, z, k], i) => {
       const no = 2 * list.slice(0, i).filter(q => q[2] === k).length + (k === 'r' ? 2 : 1);      // even to port, odd to starboard
-      const m = Models.buoy(k === 'r', String(no)); m.position.set(x, 0, z); W.group.add(m); m.rotation.order = 'YXZ'; W.lamps.push({ p: [0, 7.3, 0], obj: m, c: k === 'r' ? '#ff3a2c' : '#3dff9a', s: 10, blink: 2.5, off: i * 0.35, day: 1 }); return m;
+      const m = Mat.afloat(Models.buoy(k === 'r', String(no))); m.position.set(x, 0, z); W.group.add(m); m.rotation.order = 'YXZ'; W.lamps.push({ p: [0, 7.3, 0], obj: m, c: k === 'r' ? '#ff3a2c' : '#3dff9a', s: 10, blink: 2.5, off: i * 0.35, day: 1 }); return m;
     });
   }
 

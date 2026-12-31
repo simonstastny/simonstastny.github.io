@@ -35,9 +35,10 @@ b,h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-varia
 #hud{position:fixed;inset:0;pointer-events:none;padding:14px}
 #hud>*{pointer-events:auto}
 #left{position:absolute;left:14px;top:14px;width:min(400px,calc(100% - 42px - var(--map)));display:grid;gap:8px;pointer-events:none}#leavebar{pointer-events:auto}
+body:not(.narrow):not(.low) #left{top:auto;bottom:calc(var(--deck,241px) + 14px)}body.split:not(.narrow):not(.low) #left{width:min(33%,400px)}body:not(.narrow):not(.low) #leavebar{order:-1}      /* above the controls, clear of the view ahead; the button opens above the words, so they stay put */
 #radio.quiet{visibility:hidden}
-#radio{width:fit-content;background:var(--panel);padding:10px 14px 11px;border-radius:4px;pointer-events:none}
-#radio b{display:block;font-size:16px;font-weight:600;color:var(--hull-ink)}
+#radio{width:fit-content;background:#0e161a94;color:#fff;text-shadow:0 1px 2px #000c;padding:10px 14px 11px;border-radius:4px;pointer-events:none}
+#radio b{display:block;font-size:16px;font-weight:600;color:#ffc04d}
 #radio p{margin:0;line-height:1.35}
 #side{position:absolute;right:14px;top:14px;width:var(--map);display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #map{position:relative;width:100%}
@@ -190,7 +191,7 @@ h2{font-size:42px;line-height:1.02;margin:0 0 6px;font-weight:700}#end p{margin:
 <body>
 <div id="loading" role="status">
   <i class="far"></i><div class="boat"><svg viewBox="0 0 400 112" aria-hidden="true"><path fill="#2f6f8f" d="M62 64h21v9h-21z"/><path fill="#3f7d5a" d="M62 54h21v9h-21z"/><path fill="#c9402e" d="M84 64h21v9h-21z"/><path fill="#e8e2d2" d="M84 54h21v9h-21z"/><path fill="#3f7d5a" d="M84 44h21v9h-21z"/><path fill="#2f6f8f" d="M106 64h21v9h-21z"/><path fill="#c9402e" d="M106 54h21v9h-21z"/><path fill="#2f6f8f" d="M106 44h21v9h-21z"/><path fill="#c9402e" d="M128 64h21v9h-21z"/><path fill="#e8e2d2" d="M128 54h21v9h-21z"/><path fill="#8a4a2f" d="M128 44h21v9h-21z"/><path fill="#d9a63a" d="M128 34h21v9h-21z"/><path fill="#c9402e" d="M150 64h21v9h-21z"/><path fill="#d9a63a" d="M150 54h21v9h-21z"/><path fill="#8a4a2f" d="M150 44h21v9h-21z"/><path fill="#e8e2d2" d="M150 34h21v9h-21z"/><path fill="#d9a63a" d="M172 64h21v9h-21z"/><path fill="#3f7d5a" d="M172 54h21v9h-21z"/><path fill="#2f6f8f" d="M172 44h21v9h-21z"/><path fill="#c9402e" d="M194 64h21v9h-21z"/><path fill="#3f7d5a" d="M194 54h21v9h-21z"/><path fill="#2f6f8f" d="M194 44h21v9h-21z"/><path fill="#c9402e" d="M194 34h21v9h-21z"/><path fill="#3f7d5a" d="M216 64h21v9h-21z"/><path fill="#d9a63a" d="M216 54h21v9h-21z"/><path fill="#2f6f8f" d="M216 44h21v9h-21z"/><path fill="#d9a63a" d="M216 34h21v9h-21z"/><path fill="#3f7d5a" d="M238 64h21v9h-21z"/><path fill="#d9a63a" d="M238 54h21v9h-21z"/><path fill="#3f7d5a" d="M238 44h21v9h-21z"/><path fill="#c9402e" d="M238 34h21v9h-21z"/><path fill="#8a4a2f" d="M260 64h21v9h-21z"/><path fill="#d9a63a" d="M260 54h21v9h-21z"/><path fill="#e8e2d2" d="M260 44h21v9h-21z"/><path fill="#8a4a2f" d="M282 64h21v9h-21z"/><path fill="#2f6f8f" d="M282 54h21v9h-21z"/><path fill="#d9a63a" d="M282 44h21v9h-21z"/><path fill="#efede4" d="M312 73V16h34v57zM304 14h50v9h-50zM326 14V2h4v12z"/><path fill="#17242a" d="M307 16.500h44v4h-44z"/><path fill="#c9402e" d="M350 40h14v33h-14z"/><path fill="#efede4" d="M36 73V48h3v25z"/><path fill="#e2571f" d="M8 66l24 7h352l-6 39H34z"/><path fill="#8f2d16" d="M27 100h353l-2 12H34z"/></svg></div><i class="near"></i><div class="deep"></div>
-  <div class="say"><b>Trondheim port</b><p>Loading the harbour<u>.</u><u>.</u><u>.</u></p><p class="late">This is taking longer than usual. If nothing happens, reload the page.</p></div>
+  <div class="say"><b>Trondheim port</b><p>Loading the game<u>.</u><u>.</u><u>.</u></p><p class="late">This is taking longer than usual. If nothing happens, reload the page.</p></div>
 </div>
 <canvas id="view" aria-label="3D view of the harbour"></canvas>
 <div id="flash"></div>
@@ -274,35 +275,35 @@ h2{font-size:42px;line-height:1.02;margin:0 0 6px;font-weight:700}#end p{margin:
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
-<script src="js/trondheim.js"></script>
-<script src="js/coast.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/materials.js"></script>
-<script src="js/models.js"></script>
-<script src="js/nordlys.js"></script>
-<script src="js/apex.js"></script>
-<script src="js/afloat.js"></script>
-<script src="js/munkholmen.js"></script>
-<script src="js/nyhavna.js"></script>
-<script src="js/brattora.js"></script>
-<script src="js/stasjon.js"></script>
-<script src="js/lade.js"></script>
-<script src="js/rails.js"></script>
-<script src="js/shore.js"></script>
-<script src="js/rosenborg.js"></script>
-<script src="js/solsiden.js"></script>
-<script src="js/pirene.js"></script>
-<script src="js/kaia.js"></script>
-<script src="js/transitt.js"></script>
-<script src="js/dahls.js"></script>
-<script src="js/clarion.js"></script>
-<script src="js/ladekaia.js"></script>
-<script src="js/ila.js"></script>
-<script src="js/hillroads.js"></script>
-<script src="js/nidaros.js"></script>
-<script src="js/world.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/chart.js"></script>
-<script src="js/main.js"></script>
+<script src="js/trondheim.js?v=abd22c67"></script>
+<script src="js/coast.js?v=6a4764a8"></script>
+<script src="js/sim.js?v=5eb32205"></script>
+<script src="js/materials.js?v=029b22d0"></script>
+<script src="js/models.js?v=4e293029"></script>
+<script src="js/nordlys.js?v=7e2f5fe6"></script>
+<script src="js/apex.js?v=8044c991"></script>
+<script src="js/afloat.js?v=02552e71"></script>
+<script src="js/munkholmen.js?v=e9ee9688"></script>
+<script src="js/nyhavna.js?v=5959eab2"></script>
+<script src="js/brattora.js?v=d4a5d38c"></script>
+<script src="js/stasjon.js?v=73dd0cb8"></script>
+<script src="js/lade.js?v=828dd413"></script>
+<script src="js/rails.js?v=6b0be1cd"></script>
+<script src="js/shore.js?v=468b4728"></script>
+<script src="js/rosenborg.js?v=baef64d3"></script>
+<script src="js/solsiden.js?v=1b6ee93a"></script>
+<script src="js/pirene.js?v=99aa88ca"></script>
+<script src="js/kaia.js?v=7a7cb421"></script>
+<script src="js/transitt.js?v=c37d021b"></script>
+<script src="js/dahls.js?v=0f58751b"></script>
+<script src="js/clarion.js?v=e4b043b9"></script>
+<script src="js/ladekaia.js?v=efa95213"></script>
+<script src="js/ila.js?v=4f9ab7c5"></script>
+<script src="js/hillroads.js?v=c819de18"></script>
+<script src="js/nidaros.js?v=55d844e1"></script>
+<script src="js/world.js?v=fc4e90ea"></script>
+<script src="js/audio.js?v=e450ecc0"></script>
+<script src="js/chart.js?v=90bfac97"></script>
+<script src="js/main.js?v=9a15eb00"></script>
 </body>
 </html>

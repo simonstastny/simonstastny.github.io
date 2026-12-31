@@ -76,3 +76,11 @@ The page is served at simonstastny.cz/trondheim-port. `/analytics.js` (visitor c
 Menu screens: from 861 px wide the main menu keeps to the left half (`#menu>div` is `50vw`), Explore to `--panelw`, and `beside()` in `js/main.js` tells the camera how wide that is, so the ship fills the rest. Mission descriptions stay within two lines. 13px is the smallest text.
 
 Loading screen: `#loading` in `index.html` covers the page until `loop` in `js/main.js` has drawn its fourth picture, or until a failure shows its message (`reveal()`). Building the harbour blocks the page for seconds, so only `transform` and `opacity` of whole HTML boxes may be animated there.
+
+Messages (`#left`) stand bottom left on top of the control panel, on a see-through dark ground, so the view ahead stays clear; `--deck` is the height of the panel, kept by a `ResizeObserver`. On phones (`narrow`, `low`) they stay at the top.
+
+After any change in `js/`, run `node tools/stamp.js`: it marks every script in `index.html` with its contents (`?v=…`), so a browser never mixes an old kept file with a new one (once, that hid the wake and the course outline). `node tools/stamp.js check` tells whether it is needed.
+
+Snow: whatever rides the waves goes through `Mat.afloat(object)`, so its snow is fixed to its own decks and not to the height above the sea.
+
+Buoys: `buoys()` in `js/sim.js` treats each as twelve tonnes on a chain (`BUOY`); `s.buoys` holds place, lean and dip, and `world.js` only draws them. `node test/buoys.js` runs every boat into one, and also checks the jetty, pier and swimming raft at Munkholmen.

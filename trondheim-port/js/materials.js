@@ -117,15 +117,15 @@
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP,vOP,vON;varying float vS;${per ? 'attribute float surf;' : ''}${box ? 'attribute float livery;varying vec2 vBx;' : ''}`)
+        attribute float afloat;varying vec3 vWP,vOP,vON,vSnow;varying float vS;${per ? 'attribute float surf;' : ''}${box ? 'attribute float livery;varying vec2 vBx;' : ''}`)
         .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wq=vec4(transformed,1.);
         #ifdef USE_INSTANCING
         wq=instanceMatrix*wq;
         #endif
-        vWP=(modelMatrix*wq).xyz;vOP=position;vON=normal;vS=${per ? 'surf' : box || stone ? '0.' : (+surf).toFixed(1)};${box ? 'vBx=vec2(uv.x,(livery+.008+uv.y*.984)/8.);' : ''}`);
+        vWP=(modelMatrix*wq).xyz;vSnow=afloat>.5?wq.xyz+vec3(0.,.6,0.):vWP;vOP=position;vON=normal;vS=${per ? 'surf' : box || stone ? '0.' : (+surf).toFixed(1)};${box ? 'vBx=vec2(uv.x,(livery+.008+uv.y*.984)/8.);' : ''}`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP,vOP,vON;varying float vS;uniform sampler2D uTa,uTb;uniform vec4 uPp[${MAX_POOLS}];uniform vec3 uPc[${MAX_POOLS}];uniform float uPk,uSnow;${box ? 'uniform sampler2D uBox;varying vec2 vBx;' : ''}
+        varying vec3 vWP,vOP,vON,vSnow;varying float vS;uniform sampler2D uTa,uTb;uniform vec4 uPp[${MAX_POOLS}];uniform vec3 uPc[${MAX_POOLS}];uniform float uPk,uSnow;${box ? 'uniform sampler2D uBox;varying vec2 vBx;' : ''}
         float tileSize(float s){return ${METRES.map((m, i) => i < METRES.length - 1 ? `s<${i}.5?${m.toFixed(1)}:` : m.toFixed(1)).join('')};}`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n float lamplit=0.;vec3 bare=diffuseColor.rgb;' + (tex ? `
         {vec3 an=abs(vON);vec2 q=an.y>.6?vOP.xz:(an.x>an.z?vOP.zy:vOP.xy);vec2 uv=q/tileSize(vS);
@@ -141,7 +141,7 @@
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.42,.2)*d,smoothstep(.78,.9,m)*smoothstep(1.5,3.,vWP.y)*.55);      // lichen up in the dry
         float tide=vWP.y+(d-.6)*2.2;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.1,.035)*(d+.35),smoothstep(1.5,.5,tide)*.88);
         if(uSnow>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92),smoothstep(.45,.85,an.y)*smoothstep(1.6,2.8,vWP.y+m)*.85*uSnow);}`  : '') + (stone ? '' : `
-        if(uSnow>0.){float n=texture2D(uTa,vWP.xz/47.).r*.6+texture2D(uTa,vWP.zx/13.).r*.4,k=smoothstep(.22,.7,vON.y)*smoothstep(.35,.62,n+.12)*step(1.,vWP.y);
+        if(uSnow>0.){float n=texture2D(uTa,vSnow.xz/47.).r*.6+texture2D(uTa,vSnow.zx/13.).r*.4,k=smoothstep(.22,.7,vON.y)*smoothstep(.35,.62,n+.12)*step(1.,vSnow.y);
         ${per || box || !tex ? '' : 'float sat=max(bare.r,max(bare.g,bare.b))-min(bare.r,min(bare.g,bare.b)),lu=dot(bare,vec3(.33));k*=mix(1.,.3,smoothstep(.05,.02,sat)*smoothstep(.22,.17,lu));'}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.92)*(.78+.3*n),k*.93*uSnow);}`))
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -160,5 +160,7 @@
     mat.customProgramCacheKey = () => 'lit' + (per ? 'v' : surf) + (own ? own.key : '');
     return mat;
   }
-  window.Mat = { SURF, lit, U, MAX_POOLS };
+  /** For whatever rides the waves: its snow belongs to its own decks. Otherwise snow comes and goes with the height above the sea, and slides over the deck as she sails. */
+  function afloat(object) { object.traverse(o => { if (o.isMesh && !o.geometry.attributes.afloat) { const n = o.geometry.attributes.position.count; o.geometry.setAttribute('afloat', new T.BufferAttribute(new Float32Array(n).fill(1), 1)); } }); return object; }
+  window.Mat = { SURF, lit, afloat, U, MAX_POOLS };
 })();

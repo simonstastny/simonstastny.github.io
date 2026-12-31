@@ -34,22 +34,22 @@
       { obj: cat, p: [0, 14, 0], c: '#fff1d6', s: 8, r: 45, k: 0.9 }, { obj: cat, p: [0, 5, 16], c: '#ffd28a', s: 6 }, { obj: cat, p: [0, 5, -13], c: '#ffd28a', s: 6 },
       { obj: tug, p: [0, 11.8, -0.95], c: '#ff4a38', s: 5 }, { obj: tug, p: [0, 9.4, 3], c: '#ffe9c0', s: 5, r: 32, k: 1 },
     ]);
-    [ship, tug, ...movers].forEach(o => o.rotation.order = 'YXZ'); scene.add(ship, tug, ...movers);
+    [ship, tug, ...movers].forEach(o => Mat.afloat(o).rotation.order = 'YXZ'); scene.add(ship, tug, ...movers);
     const tugPos = {};
 
     // foam hugging the hull
-    const foamU = { uTime: world.U.uTime, uSwell: world.U.uSwell, uSea: world.U.uSea, uShore: world.U.uShore, uShoreOn: world.U.uShoreOn, uS: { value: 0 }, uBow: { value: 0 }, uTug: { value: 0 }, uAst: { value: 0 }, uL: { value: 1 } };
+    const foamU = { uFog: world.U.uFog, uTime: world.U.uTime, uSwell: world.U.uSwell, uSea: world.U.uSea, uShore: world.U.uShore, uShoreOn: world.U.uShoreOn, uS: { value: 0 }, uBow: { value: 0 }, uTug: { value: 0 }, uAst: { value: 0 }, uL: { value: 1 } };
     const NOISE = `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`;
     const foam = new T.Mesh(new T.PlaneGeometry(130, 300, 22, 50).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: foamU,
-      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, vertexShader: World.WAVE_GLSL + 'uniform float uTime;varying vec2 p;void main(){p=vec2(position.x,-position.z);vec4 w=modelMatrix*vec4(position,1.);w.y+=wave(w.xz,uTime);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: NOISE + `varying vec2 p;uniform float uTime,uS,uBow,uTug,uAst,uL;void main(){float t=clamp((p.y+97.)/190.,0.,1.);
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, vertexShader: World.WAVE_GLSL + 'uniform float uTime;varying float far;varying vec2 p;void main(){p=vec2(position.x,-position.z);vec4 w=modelMatrix*vec4(position,1.);w.y+=wave(w.xz,uTime);far=distance(w.xyz,cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: NOISE + `varying vec2 p;varying float far;uniform float uFog,uTime,uS,uBow,uTug,uAst,uL;void main(){float t=clamp((p.y+97.)/190.,0.,1.);
         float w=15.*(t>.7?1.-pow((t-.7)/.3,1.5):1.);float past=max(p.y-93.,-97.-p.y);float d=max(abs(p.x)-w,past);
         vec2 f=vec2(0.,uTime*uS*6.);float n=vn((p+f)*vec2(.28,.12))*.45+vn(p*.55+p.yx*.21+f*.4)*.33+vn(p*1.3-p.yx*.4+f)*.22;
         float width=1.+uS*(1.5+10.*(1.-t)*.6+5.*smoothstep(.72,.98,t));float a=smoothstep(width,0.,d)*step(-3.,d)*smoothstep(.25,.75,n+.12)*min(1.,uS*1.7);
         float jb=uBow*sign(-p.x)>0.?1.:0.;float J=abs(uBow)*jb*exp(-pow((p.y-70.)/(5.+max(0.,d)*.3),2.))*smoothstep(38.,0.,d)*step(-2.,d);
         a+=J*smoothstep(.3,.7,vn(p*.3+vec2(uTime*2.*sign(uBow),uTime)))*.9;
         float A=uAst*exp(-pow(p.x/(13.+max(0.,-p.y-90.)*.1),2.))*smoothstep(-150.,-100.,p.y)*smoothstep(-20.,-95.,p.y)*step(-2.,d+3.);a+=A*smoothstep(.35,.7,vn(p*.25+uTime))*.8;
-        gl_FragColor=vec4(vec3(.93,.97,.96)*uL,clamp(a,0.,.92));
+        gl_FragColor=vec4(vec3(.93,.97,.96)*uL,clamp(a,0.,.92)*exp(-uFog*uFog*far*far));      // the fog hides it, as it hides the ship
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
@@ -60,9 +60,9 @@
     for (let i = 0; i < WN - 1; i++) wi.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     wakeG.setIndex(wi); wakeG.setAttribute('position', new T.BufferAttribute(wp, 3)); wakeG.setAttribute('a', new T.BufferAttribute(wa, 1)); wakeG.setAttribute('uv', new T.BufferAttribute(wuv, 2));
     const wake = new T.Mesh(wakeG, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: foamU,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, vertexShader: World.WAVE_GLSL + 'uniform float uTime;attribute float a;varying float k;varying vec2 u;void main(){k=a;u=uv;vec4 w=modelMatrix*vec4(position,1.);w.y+=wave(w.xz,uTime);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: NOISE + `varying float k;varying vec2 u;uniform float uTime,uL;void main(){float e=abs(u.x-.5)*2.;float n=vn(vec2(u.x*9.+u.y*.03,u.y*.09))*.42+vn(vec2(u.x*17.-u.y*.05,u.y*.21)+uTime*.15)*.33+vn(vec2(u.x*37.+u.y*.11,u.y*.6))*.25;
-        float s=smoothstep(1.,.75,e)*(.35+.65*smoothstep(.35,.95,e))+.5*exp(-e*e*18.);gl_FragColor=vec4(vec3(.9,.96,.95)*uL,clamp(k*s*smoothstep(.28,.78,n),0.,.85));
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, vertexShader: World.WAVE_GLSL + 'uniform float uTime;attribute float a;varying float far,k;varying vec2 u;void main(){k=a;u=uv;vec4 w=modelMatrix*vec4(position,1.);w.y+=wave(w.xz,uTime);far=distance(w.xyz,cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: NOISE + `varying float far,k;varying vec2 u;uniform float uFog,uTime,uL;void main(){float e=abs(u.x-.5)*2.;float n=vn(vec2(u.x*9.+u.y*.03,u.y*.09))*.42+vn(vec2(u.x*17.-u.y*.05,u.y*.21)+uTime*.15)*.33+vn(vec2(u.x*37.+u.y*.11,u.y*.6))*.25;
+        float s=smoothstep(1.,.75,e)*(.35+.65*smoothstep(.35,.95,e))+.5*exp(-e*e*18.);gl_FragColor=vec4(vec3(.9,.96,.95)*uL,clamp(k*s*smoothstep(.28,.78,n),0.,.85)*exp(-uFog*uFog*far*far));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
@@ -88,9 +88,9 @@
     const big = () => S.shipOf(s), size = () => boat() ? 1 : big().size || 1;      // the ship you sail, and how far the cameras stand back from her compared with a 200 metre ship
     const free = () => !!s.route.roam, mine = () => boat()?.launch ? launch : tug;      // no goal, or the passenger boat with one
     let hornOff = 0; const toot = () => { if (paused) return; const sec = boat() ? 0.9 : 1.8; Sound.horn(sec, boat() ? 170 : 78); $('horn').classList.add('on'); clearTimeout(hornOff); hornOff = setTimeout(() => $('horn').classList.remove('on'), sec * 1000 + 300); };
-    function resetView() { trail = []; ship.visible = !boat(); nord.visible = !boat() && s.route.ship === 'nordlys'; apex.visible = !boat() && s.route.ship === 'apex'; if (apex.visible && !apex.children.length) apex.add(Apex.build());      // she has so many parts that she is only built when you sail her
+    function resetView() { trail = []; ship.visible = !boat(); nord.visible = !boat() && s.route.ship === 'nordlys'; apex.visible = !boat() && s.route.ship === 'apex'; if (apex.visible && !apex.children.length) apex.add(Mat.afloat(Apex.build()));      // she has so many parts that she is only built when you sail her
       cargo.visible = !boat() && !big().own; oiler.visible = s.route.ship === 'tanker'; boxes.visible = !oiler.visible; { const k = boat()?.scale; tug.scale.setScalar(k || 1); foam.scale.set(...((boat() || big()).foam || (k ? [0.36 * k, 1, 0.143 * k] : [1, 1, 1]))); const g = s.route.goal; world.berth.scale.set(...(g ? [0.115, 1, 0.24] : [big().L / 200, 1, big().B / 30])); world.arrow.scale.setScalar(g ? 0.3 : size()); } lean = 0; quietAt = wall + 16; yaw = 0; pitch = 0.3; zoom = 1; chaseYaw = s.psi; for (const k in tugPos) delete tugPos[k]; Object.assign(tugPos, s.route.tugWait, s.trip && !boat() ? { x: s.x - Math.sin(s.psi) * 170, z: s.z + Math.cos(s.psi) * 170, psi: s.psi } : {}); world.useRoute(s.route);
-      movers.forEach(m => m.visible = false); s.traffic.forEach((m, i) => { m.mesh = craft[s.route.traffic[i].kind]; m.mesh.visible = true; }); tug.visible = mine() === tug && (boat() || !big().own); if (mine() === launch) launch.visible = true; world.buoys.forEach(b => b.userData.sunk = false); msgUntil = 0; world.setSky(s.level.sky); world.setSea(s.level.wind, s.level.swell); foamU.uL.value = { golden: 0.8, fjord: 1, midsummer: 0.8, aurora: 0.3, sunrise: 0.95, midday: 1, sunset: 0.75 }[s.level.sky.split('+')[0]] * ({ fog: 0.85, thick: 0.8, storm: 0.72 }[s.level.sky.split('+')[1]] || 1); }
+      movers.forEach(m => m.visible = false); s.traffic.forEach((m, i) => { m.mesh = craft[s.route.traffic[i].kind]; m.mesh.visible = true; }); tug.visible = mine() === tug && (boat() || !big().own); if (mine() === launch) launch.visible = true; msgUntil = 0; world.setSky(s.level.sky); world.setSea(s.level.wind, s.level.swell); foamU.uL.value = { golden: 0.8, fjord: 1, midsummer: 0.8, aurora: 0.3, sunrise: 0.95, midday: 1, sunset: 0.75 }[s.level.sky.split('+')[0]] * ({ fog: 0.85, thick: 0.8, storm: 0.72 }[s.level.sky.split('+')[1]] || 1); }
     /** The plate on the control panel: who you are sailing. */
     function nameplate() { const [a, b] = boat() ? boat().launch ? ['Munkholmen', 'Tourist boat'] : ['Tugboat', 'Trondheim port'] : { nordlys: ['MS Nordlys', 'Hurtigruten'], apex: ['Celebrity Apex', 'Cruise ship'], tanker: ['Fjordglimt', 'Oil tanker'] }[s.route.ship] || ['Nordhavn', 'Container ship']; $('shipName').textContent = a; $('shipKind').textContent = b; }
     function start(i, saved, trip) {
@@ -279,16 +279,15 @@
           else if (e.type === 'grounded') { Sound.thud(Math.min(1.2, 0.3 + e.force * 0.15)); shake = Math.min(0.6, 0.15 + e.force * 0.08); say('Deckhand', e.at ? 'We are touching the bottom. Nobody gets past this shoal, not even us. Go astern to get off.' : 'We are touching the bottom. Go astern and try the other side of the river.', 5); }
           else if (e.type === 'touch') Sound.thud(0.15); else if (e.type === 'lift') { Sound.horn(0.35, 300); say('Bridge keeper', 'I can see you. The bridge is lifting.', 4); }
           else if (e.type === 'edge') say('Deckhand', 'That is the edge of our chart. Turn back towards the harbour.', 4);
-          else if (/buoy/.test(e.type)) { world.buoys.forEach((b, i) => b.userData.sunk = !!s.buoysHit[i]); if (e.type === 'buoy') say('Deckhand', 'That was a buoy. It will come up again.', 3); }
+          else if (e.type === 'buoy') { Sound.clang(e.force / 6); shake = Math.min(0.6, e.jolt * 0.25); say('Deckhand', e.force > 4 ? 'We ran right into a buoy! Good thing they are made of steel.' : 'We bumped into a buoy. Its chain will pull it back.', 3); }
           continue; }
         if (e.type === 'hit') { Sound.thud(e.force); shake = Math.min(1, 0.3 + e.force * 0.5); $('flash').style.opacity = 0.35; setTimeout(() => $('flash').style.opacity = 0, 80); say('Chief mate', `We have hit ${e.name}.${free() || e.soft ? ' No harm done, but do take care.' : ` Hull at ${Math.round(s.hull)}%.`}`, 4); }
         if (e.type === 'edge') say('Pilot', 'That is the edge of our chart. Turn back towards the harbour.', 4);
-        if (e.type === 'buoyup') world.buoys.forEach((b, i) => b.userData.sunk = !!s.buoysHit[i]);
         if (e.type === 'touch') Sound.thud(e.force * 0.4);
         if (e.type === 'shoal') say('Pilot', 'Shallow water ahead, too shallow for us. Turn away or stop her now.', 3);
         if (e.type === 'aground') { Sound.thud(0.5 + e.force * 0.4); shake = Math.min(1, 0.35 + e.force * 0.2); $('flash').style.opacity = 0.35; setTimeout(() => $('flash').style.opacity = 0, 80); say('Chief mate', 'We are aground on the shoal! Full astern, and keep the rudder amidships.', 4); }
         if (e.type === 'afloat') say('Chief mate', `She is afloat again. ${free() ? '' : `Hull at ${Math.round(s.hull)}%. `}Keep to the deep water.`, 4);
-        if (e.type === 'buoy') { say(PHASE(1)[0], 'That was one of our buoys.', 4); world.buoys.forEach((b, i) => { if (s.buoysHit[i]) b.userData.sunk = true; }); }
+        if (e.type === 'buoy') { Sound.clang(e.force / 6); say(PHASE(1)[0], 'That was one of our buoys.', 4); }
         if (e.type === 'phase') { say(...PHASE(e.phase), 5); if (e.phase === 1 && !big().own) Sound.horn(0.5, 170); }
       }
     }
@@ -304,6 +303,7 @@
       [...boxes.userData.radars, ...oiler.userData.radars].forEach(r => r.rotation.y = clock * r.userData.w);
       foam.position.x = s.x; foam.position.z = s.z; foam.rotation.y = -s.psi;
       foamU.uS.value = clamp(Math.abs(s.u) / 6, 0, 1); foamU.uBow.value += (s.bow - foamU.uBow.value) * Math.min(1, dt * 3); foamU.uAst.value = clamp(-s.rpm, 0, 1);
+      world.buoys.forEach((b, i) => { const q = s.buoys[i]; b.position.x = q.x; b.position.z = q.z; b.userData.heel = q; });
       Afloat.follow(s); s.traffic.forEach((m, i) => {                        // the others ride the swell too: the water under bow, stern and both sides tilts them
         const { L, B } = S.CRAFT[s.route.traffic[i].kind], n = Math.sin(m.psi), c = Math.cos(m.psi), at = (a, f) => world.wave(m.x + a * c + f * n, m.z + a * n - f * c, clock), l = L * 0.34, b = B * 0.42, f = at(0, l), a = at(0, -l);
         m.mesh.position.set(m.x, (f + a + at(0, 0)) / 3 + Math.sin(clock * 1.1 + i) * 0.12 + m.speed * 0.02, m.z);
@@ -328,7 +328,7 @@
       }
       wakeG.attributes.position.needsUpdate = wakeG.attributes.a.needsUpdate = wakeG.attributes.uv.needsUpdate = true;
 
-      ghost.visible = mode === 'play' && outline; ghost.material.opacity = own ? 1 : 0.7;
+      ghost.visible = mode === 'play' && outline; ghost.material.opacity = (own ? 1 : 0.7) * (cam === 3 ? Math.exp(-((world.U.uFog.value * camera.position.distanceTo(ship.position)) ** 2)) : 1);      // help for steering, so on board it shows through fog; someone on the quay sees no more of it than of the ship
       const outer = (own || big()).hull, HN = outer.length, up = own ? 0.5 : 1; ghostG.setDrawRange(0, path.length * HN * 2);
       if (ghost.visible) path.forEach((p, j) => { const H = S.hullAt(...p, outer); H.forEach((a, i) => { const b = H[(i + 1) % HN], o = (j * HN + i) * 6; gp[o] = a[0]; gp[o + 1] = up + world.wave(a[0], a[1], clock); gp[o + 2] = a[1]; gp[o + 3] = b[0]; gp[o + 4] = up + world.wave(b[0], b[1], clock); gp[o + 5] = b[1]; }); });
       ghostG.attributes.position.needsUpdate = true;
@@ -412,6 +412,7 @@
 
     let quality = 2, slow = 0, vw = innerWidth, vh = innerHeight; const calm = matchMedia('(prefers-reduced-motion:reduce)');
     function resize(w, h) { vw = w; vh = h; view.style.width = w + 'px'; view.style.height = h + 'px'; view.style.top = innerHeight - h + 'px'; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.25, 2][quality])); renderer.setSize(w, h, false); camera.aspect = w / h; camera.userData.h = ''; camera.updateProjectionMatrix(); world.size(w, h); }
+    new ResizeObserver(() => $('hud').style.setProperty('--deck', $('hud').clientHeight - $('console').offsetTop + 'px')).observe($('console'));      // the messages stand on top of the controls
     addEventListener('resize', () => { layout(); if (mode === 'play') { hud(); drawChart(); } });
     function adapt(dt) {                                       // drop detail when the frame rate stays low
       slow = clamp(slow + (dt > 0.029 ? 1 : -1.5), 0, 90);

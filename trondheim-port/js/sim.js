@@ -139,7 +139,10 @@
     /* The King, an old car ferry that is a restaurant now, in the corner of Ladehammerkaia; the rafts and the office on piles at the pier between Dora I and Dora II: x, z, heading, length, width */
     const king = { x: 1515.4, z: -637.5, psi: 0.324, L: 62, B: 11 }, rafts = [[1380.6, -504.6, 0.124, 39.5, 12.6], [1357.6, -447.6, 0.541, 17, 12.5]], block = ([x, z, a, L, B]) => { const c = Math.cos(a), n = Math.sin(a); return [[-B / 2, -L / 2], [B / 2, -L / 2], [B / 2, L / 2], [-B / 2, L / 2]].map(([u, f]) => [x + u * c - f * n, z + u * n + f * c]); };
     ILA.solid = [{ name: 'the white raft at Ila', kind: 'pier', poly: block(ILA.raft) }, { name: 'the fishing jetty', kind: 'pier', poly: strip(...ILA.jetty, 2.8) }, { name: 'the fishing jetty', kind: 'pier', poly: strip(...ILA.bridge, 2.6) }, { name: 'the fishing jetty', kind: 'pier', poly: strip(ILA.bridge[1], ILA.jetty[0], 1.4) }, ...ILA.boats.map(([x, z, psi, l]) => ({ name: 'a fishing boat', kind: 'ship', own: { x, z, psi, L: l, B: l * (l > 8 ? 0.31 : 0.36), m: 0.016 * l ** 2.9 }, poly: long({ x, z, psi }, l, l * (l > 8 ? 0.31 : 0.36)) }))];
-    const obstacles = shore.concat(ILA.solid, { name: 'The King', kind: 'ship', own: { ...king, hold: 1 }, poly: block([king.x, king.z, king.psi, king.L, king.B]) }, ...rafts.map(q => ({ name: 'a floating raft', kind: 'pier', poly: block(q) })), ...saunas.map(q => ({ name: 'a floating raft', kind: 'pier', own: { x: q[0], z: q[1], psi: q[2], L: q[3], B: q[4], hold: 1 }, poly: block(q) })), { name: 'the office on piles', kind: 'pier', poly: [[1354.5, -463.5], [1379.5, -460.2], [1380.5, -467.7], [1355.5, -471]] }, { name: 'the pier at Munkholmen', kind: 'pier', poly: pontoon }, { name: 'the coastal express', kind: 'ship', own: { ...express, hold: 1 }, poly: long(express, 122, 19.5) }, ...dolphins.map(([x, z]) => ({ name: 'a mooring dolphin', kind: 'pier', poly: [[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([a, c]) => [x + a, z + c]) })), ...barges.map(m => ({ name: 'a moored barge', kind: 'ship', own: { ...m, hold: 1 }, poly: long(m, m.L, m.B) })));
+    /* the old timber jetty on the south-west side of the island, the loose piles beyond its end, and the swimming raft; drawn in munkholmen.js */
+    const jetty = (s, o) => [-588 - 0.68 * s - 0.733 * o, -1491 + 0.733 * s - 0.68 * o], patch = (s, o, l, w) => [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => jetty(s + a, o + b));
+    const oldJetty = [{ name: 'the old jetty', kind: 'pier', soft: true, poly: patch(12, 0, 12.4, 1.8) }, ...[[27, 2], [29, -2], [32, 1]].map(([s, o]) => ({ name: 'an old mooring pile', kind: 'pier', soft: true, poly: patch(s, o, 0.4, 0.4) })), { name: 'the swimming raft', kind: 'pier', soft: true, poly: [[-4.5, -2.5], [4.5, -2.5], [4.5, 2.5], [-4.5, 2.5]].map(([u, v]) => [-489 + u * 0.9394 + v * 0.3429, -1607 - u * 0.3429 + v * 0.9394]) }];
+    const obstacles = shore.concat(ILA.solid, { name: 'The King', kind: 'ship', own: { ...king, hold: 1 }, poly: block([king.x, king.z, king.psi, king.L, king.B]) }, ...rafts.map(q => ({ name: 'a floating raft', kind: 'pier', poly: block(q) })), ...saunas.map(q => ({ name: 'a floating raft', kind: 'pier', own: { x: q[0], z: q[1], psi: q[2], L: q[3], B: q[4], hold: 1 }, poly: block(q) })), { name: 'the office on piles', kind: 'pier', poly: [[1354.5, -463.5], [1379.5, -460.2], [1380.5, -467.7], [1355.5, -471]] }, { name: 'the pier at Munkholmen', kind: 'pier', poly: pontoon }, ...oldJetty, { name: 'the coastal express', kind: 'ship', own: { ...express, hold: 1 }, poly: long(express, 122, 19.5) }, ...dolphins.map(([x, z]) => ({ name: 'a mooring dolphin', kind: 'pier', poly: [[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([a, c]) => [x + a, z + c]) })), ...barges.map(m => ({ name: 'a moored barge', kind: 'ship', own: { ...m, hold: 1 }, poly: long(m, m.L, m.B) })));
     const buoys = [[-420, -1030, 'r'], [-830, -1700, 'r'], [-130, -3130, 'g'], [-620, -760, 'g'], [1072, -1112, 'g'], [1287, -1008, 'r']];
     const FAST = { kind: 'ferry', path: [[68.8, -106.7], [-41.2, -31.7], [-66, -14.8], [-150, 45], [-270, 20], [-430, -260], [-780, -1080], [-1900, -2000]], astern: 1, loop: 110, at: 0, dir: 1, speed: 15 }, 
       /* the Munkholmen boat: from the pontoon at Ravnkloa, on the east side of the cut under the low bridge, then straight across */
@@ -259,6 +262,12 @@
     const pir = (t, o) => [-170.5 + 0.0952 * t + 0.9955 * o, 64 + 0.9955 * t - 0.0952 * o], bumpers = [12, 19.5, 33, 40.5, 54, 61.5];
     for (const t of bumpers) extra.push({ name: 'the big rubber fender', kind: 'land', soft: true, poly: [[t - 2.4, 0], [t + 2.4, 0], [t + 2.4, 2.5], [t - 2.4, 2.5]].map(p => pir(...p)) });
     extra.push({ name: 'the hut on the pier', kind: 'land', soft: true, poly: [[0.4, 0], [3.4, 0], [3.4, 3.3], [0.4, 3.3]].map(p => pir(...p)) });
+    /* the narrow inlet at the inner end of Nyhavna: the solid pieces of the map stop short of it, so its banks are made from the outline of the land */
+    for (const P of LAND) P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2; if (L < 0.2 || mx < 1108 || mx > 1168 || mz < -440 || mz > -366) return;
+      let nx = (q[1] - p[1]) / L, nz = -(q[0] - p[0]) / L; if (!dry(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; } if (!dry(mx + nx * 0.5, mz + nz * 0.5)) return;
+      extra.push({ name: 'the quay', kind: 'land', soft: true, poly: [p, q, [q[0] + nx * 5, q[1] + nz * 5], [p[0] + nx * 5, p[1] + nz * 5]] });
+    });
     /* clusters of three piles in the canal at Skansen, off the rocks and along the pontoon */
     const piles = [[-704, 588], [-672, 581], [-640, 570], [-614, 559.5], [-664, 620.5], [-632, 613], [-596, 601.5], [783, -806], [763, -798], [750, -793], [743, -786], [741, -781], [732, -774], [721, -760]];      // the last seven stand off the end of Pir II
     for (const [x, z] of piles) extra.push({ name: 'the mooring piles', kind: 'land', poly: [[x - 1, z - 1], [x + 1, z - 1], [x + 1, z + 1], [x - 1, z + 1]] });
@@ -426,7 +435,7 @@
       levelIndex, level, route,
       ...route.start, u: 3.8, v: 0, r: 0,
       order: 3, rpm: 0.65, rudderOrder: 0, rudder: 0, bow: 0, tug: 0,
-      t: 0, hull: 100, buoysHit: {}, speeding: 0, maxTouch: 0, firstHit: null,
+      t: 0, hull: 100, buoysHit: {}, buoys: route.buoys.map(([x, z]) => ({ x, z, vx: 0, vz: 0, hx: 0, hz: 0, wx: 0, wz: 0, dip: 0, quiet: 0 })), speeding: 0, maxTouch: 0, firstHit: null,
       phase: 0, moor: 0, status: 'sailing', reason: '',
       traffic: route.traffic.map(f => placeMover({ at: f.kind === 'launch' && trip?.place === 'ravnkloa' ? 1000 : f.at, dir: f.dir, speed: 0, wait: f.wait || 0 }, f)),
       wind: { x: 0, z: 0, speed: level.wind }, events: [], hitCool: 0,
@@ -604,6 +613,39 @@
       s.traffic.forEach((m, i) => { if (Math.hypot(m.x - a.x, m.z - a.z) > 70 + c.L) return; const M = moverPoly(s, i), w = overlap(ob.poly, M); if (!w) return; const b = underWay(s, m, i); a.x += w.nx * Math.min(w.depth, 0.8); a.z += w.nz * Math.min(w.depth, 0.8); knock(a, b, meet(ob.poly, M, w), w.nx, w.nz); shift(ob, a); });
       const away = c.hold ? Math.hypot(a.x - c.x, a.z - c.z) + Math.abs(a.psi - c.psi) * 20 : 0; a.still = Math.hypot(a.vx, a.vz) < 0.015 && Math.abs(a.r) < 0.0015 && away < 0.12 && !a.jam;
     }
+  }
+  /** Channel buoys: twelve tonnes of steel on a chain. A hull shoves them aside, they lean over, scrape along her side, and swing back up; the chain brings them home. A small boat feels the blow.
+   *  In s.buoys: place, speed, lean (hx, hz) with its speed (wx, wz), and how deep the chain has pulled it. */
+  const BUOY = { r: 2.87, m: 12, slack: 7, chain: 30 };
+  function buoys(s, h, dt) {
+    const mine = s.route.boat || shipOf(s), sin = Math.sin(s.psi), cos = Math.cos(s.psi); let H = null;
+    s.buoys.forEach((b, i) => {
+      const [bx, bz] = s.route.buoys[i], close = Math.hypot(b.x - s.x, b.z - s.z) < mine.L / 2 + 30; if (!close && !b.awake) return; b.awake = true; b.quiet -= dt;
+      const dx = b.x - bx, dz = b.z - bz, d = Math.hypot(dx, dz), pull = 0.012 * d + Math.max(0, d - BUOY.slack) * 0.05, sp = Math.hypot(b.vx, b.vz), brake = Math.exp(-(0.12 + 0.22 * sp) * h);
+      if (d > 0.01) { b.vx -= dx / d * pull * h; b.vz -= dz / d * pull * h; } b.vx *= brake; b.vz *= brake;
+      let tx = b.vx * 0.05, tz = b.vz * 0.05; if (d > BUOY.slack) { const k = Math.min(0.3, (d - BUOY.slack) * 0.02) / d; tx += dx * k; tz += dz * k; }      // the chain holds its foot, so the top leans out
+      if (close) {
+        H = H || hullAt(s.x, s.z, s.psi, mine.hull); const side = (b.x - s.x) * cos + (b.z - s.z) * sin, ahead = (b.x - s.x) * sin - (b.z - s.z) * cos;
+        let gap = 1e9, px = 0, pz = 0; H.forEach((p, k) => { const q = H[(k + 1) % H.length], ex = q[0] - p[0], ez = q[1] - p[1], t = clamp(((b.x - p[0]) * ex + (b.z - p[1]) * ez) / (ex * ex + ez * ez), 0, 1), x = p[0] + ex * t, z = p[1] + ez * t, g = Math.hypot(b.x - x, b.z - z); if (g < gap) { gap = g; px = x; pz = z; } });
+        const within = inside([b.x, b.z], H), out = within ? -gap : gap; if (b.under && out > BUOY.r + 0.5) b.under = false; else if (!b.under && d > BUOY.chain && out < BUOY.r) b.under = true;      // out of chain: it goes under her and comes up behind
+        if (ahead > 0 && s.u > 0 && out < BUOY.r + 8) { const k = 0.16 * s.u * Math.exp(-Math.max(0, out - BUOY.r) / 4) * clamp(1 - Math.abs(side) / (mine.B * 0.75), 0, 1) * h * (side < 0 ? -1 : 1); b.vx += cos * k; b.vz += sin * k; }      // the water her bow pushes aside
+        if (!b.under && out < BUOY.r) {
+          let nx = (within ? b.x - px : px - b.x) / (gap || 1), nz = (within ? b.z - pz : pz - b.z) / (gap || 1); if (gap < 1e-6) { nx = -cos; nz = -sin; }      // from the buoy to her side
+          b.x -= nx * (BUOY.r - out); b.z -= nz * (BUOY.r - out);
+          const me = { x: s.x, z: s.z, vx: s.u * sin + s.v * cos, vz: -s.u * cos + s.v * sin, r: s.r, m: tonnes(mine.L, mine.B), k: gyr(mine.L, mine.B) }, was = [me.vx, me.vz], body = { x: b.x, z: b.z, vx: b.vx, vz: b.vz, r: 0, m: BUOY.m, k: 1e6 }, hit = knock(me, body, [px, pz], nx, nz, 0.3);
+          b.vx = body.vx; b.vz = body.vz; s.u = me.vx * sin - me.vz * cos; s.v = me.vx * cos + me.vz * sin; s.r = me.r; tx -= nx * 0.22; tz -= nz * 0.22; const w = Math.min(hit * 0.3, 1.9); b.wx -= nx * w; b.wz -= nz * w;
+          if (hit > 0.08 && b.quiet <= 0) {
+            const jolt = Math.hypot(me.vx - was[0], me.vz - was[1]); s.buoysHit[i] = true; s.events.push({ type: 'buoy', force: hit, jolt, x: px, z: pz });
+            if (s.route.goal) { s.hull = Math.max(0, s.hull - Math.min(20, 9 * jolt * jolt)); if (s.hull <= 0) lose(s, 'The passengers have had enough of being thrown about, and want their money back.'); }
+          }
+          b.quiet = 5;
+        }
+      } else b.under = false;
+      b.x += b.vx * h; b.z += b.vz * h;
+      b.wx += ((tx - b.hx) * 3.6 - b.wx * 0.55) * dt; b.wz += ((tz - b.hz) * 3.6 - b.wz * 0.55) * dt; b.hx += b.wx * dt; b.hz += b.wz * dt; const lean = Math.hypot(b.hx, b.hz); if (lean > 1.1) { b.hx *= 1.1 / lean; b.hz *= 1.1 / lean; b.wx *= 0.5; b.wz *= 0.5; }
+      b.dip += ((b.under ? 9 : Math.min(1.6, Math.max(0, d - 12) * 0.1)) - b.dip) * Math.min(1, dt * 3);
+      if (!close && d < 0.15 && sp < 0.02 && lean < 0.01 && Math.hypot(b.wx, b.wz) < 0.01) Object.assign(b, { x: bx, z: bz, vx: 0, vz: 0, hx: 0, hz: 0, wx: 0, wz: 0, dip: 0, awake: false });
+    });
   }
   /** A ferry or barge under way, as a body that can be hit. Its skipper steers back to the course afterwards. */
   function underWay(s, m, i) { const { L, B, m: t } = CRAFT[s.route.traffic[i].kind], v = m.speed / TIME_SCALE, o = m.off ||= { x: 0, z: 0, vx: 0, vz: 0, r: 0 }; return { path: true, x: m.x, z: m.z, vx: Math.sin(m.psi) * v + o.vx, vz: -Math.cos(m.psi) * v + o.vz, r: o.r, m: t || tonnes(L, B), k: gyr(L, B) }; }
@@ -862,14 +904,10 @@
     const far = shipOf(s).L / 2 + 5;
     for (const ob of s.route.obstacles) if (s.x > ob.box[0] - far && s.x < ob.box[2] + far && s.z > ob.box[1] - far && s.z < ob.box[3] + far) collide(s, ob, [0, 0], h);
     s.traffic.forEach((m, i) => { if (Math.hypot(m.x - s.x, m.z - s.z) < far + 65) strikeMover(s, m, i, 'a ' + s.route.traffic[i].kind); });
-    drift(s, h);
+    drift(s, h); buoys(s, h, dt);
     if (s.status !== 'sailing') return;
-    if (s.route.roam) return wander(s, dt, shipOf(s).hull);
+    if (s.route.roam) return wander(s, dt);
 
-    const H = hullAt(s.x, s.z, s.psi, shipOf(s).hull);
-    s.route.buoys.forEach((b, i) => {
-      if (!s.buoysHit[i] && inside(b, H)) { s.buoysHit[i] = true; s.events.push({ type: 'buoy' }); }
-    });
     if (s.route.limited(s) && speedKn(s) > SPEED_LIMIT + 0.2) {
       if (!s.speeding) s.events.push({ type: 'speeding' });
       s.speeding += dt;
@@ -914,13 +952,8 @@
     if (d.inBox && d.slow && s.order === 0) { s.moor += dt / 3.5; if (s.moor >= 1) { s.moor = 1; s.status = 'won'; s.result = score(s, d); s.events.push({ type: 'won' }); } } else s.moor = Math.max(0, s.moor - dt);
   }
 
-  /** Buoys, the edge of the chart and the places somebody has a word about: the same for every boat that goes where it likes. */
-  function wander(s, dt, hull) {
-    const H = hullAt(s.x, s.z, s.psi, hull);
-    s.route.buoys.forEach((b, i) => {                                                // buoys go under and come up again
-      if (s.buoysHit[i]) { if ((s.buoysHit[i] -= dt) <= 0) { delete s.buoysHit[i]; s.events.push({ type: 'buoyup' }); } }
-      else if (inside(b, H)) { s.buoysHit[i] = 7; s.events.push({ type: 'buoy' }); }
-    });
+  /** The edge of the chart and the places somebody has a word about: the same for every boat that goes where it likes. */
+  function wander(s, dt) {
     const [x0, z0, x1, z1] = s.route.limits, x = clamp(s.x, x0, x1), z = clamp(s.z, z0, z1);
     if (x !== s.x || z !== s.z) { s.x = x; s.z = z; if (!s.edge) s.events.push({ type: 'edge' }); s.edge = 4; } else s.edge = Math.max(0, (s.edge || 0) - dt);
     s.place = s.route.places.findIndex(([px, pz, d]) => Math.hypot(px - s.x, pz - s.z) < d);
@@ -931,8 +964,8 @@
     stepTraffic(s, dt);
     for (let i = 0; i < 2; i++) for (const ob of s.route.obstacles) if (s.x > ob.box[0] - 16 && s.x < ob.box[2] + 16 && s.z > ob.box[1] - 16 && s.z < ob.box[3] + 16 && !(s.lifts[ob.lift] > 0.8) && !(ob.low && s.route.boat.launch)) bump(s, ob, [0, 0]);
     s.traffic.forEach((m, i) => { if (Math.hypot(m.x - s.x, m.z - s.z) < 60) strikeMover(s, m, i, s.route.traffic[i].kind === 'ferry' ? 'the fast ferry' : 'the Munkholmen boat'); });
-    drift(s, dt * TIME_SCALE);
-    wander(s, dt, s.route.boat.hull);
+    drift(s, dt * TIME_SCALE); buoys(s, dt * TIME_SCALE, dt); if (s.status !== 'sailing') return;
+    wander(s, dt);
     s.route.lifts.forEach((L, i) => {                                                // the bridge keepers see her coming
       if (!L.opens) return; const d = Math.hypot(L.at[0] - s.x, L.at[1] - s.z), was = s.lifts[i], up = d < 200 || was > 0 && d < 240;
       s.lifts[i] = clamp(was + (up ? dt / 4 : -dt / 5), 0, 1); if (up && !was) s.events.push({ type: 'lift' });
