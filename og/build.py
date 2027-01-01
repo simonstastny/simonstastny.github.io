@@ -12,6 +12,7 @@ from Google Fonts, so it needs the network. After changing a card, bump nothing:
 the pages point at og/<slug>.jpg, but Facebook caches previews, so re-scrape the
 URL in the Sharing Debugger (developers.facebook.com/tools/debug) to refresh it.
 """
+import json
 import pathlib
 import re
 import subprocess
@@ -222,6 +223,40 @@ p b { font-weight: 500; color: #e4572e; }
 """
 
 
+def velky_technicak():
+    return MONO + fonts("family=Hanken+Grotesk:wght@400;500"), """
+body { background: #f7f6f3; color: #303A43; }
+.center { padding-bottom: 150px; }
+.logo { display: flex; align-items: center; gap: 26px; font: 800 108px/1 Georgia, serif; letter-spacing: -0.02em; }
+.logo img { width: 140px; height: 140px; }
+p { margin-top: 34px; font: 400 34px/1.38 "Hanken Grotesk"; max-width: 980px; }
+p b { font-weight: 500; color: #e4572e; }
+svg { position: absolute; left: 0; bottom: 0; }
+svg text { font: 700 28px Georgia, serif; fill: #303A43; }
+.site { left: 0; right: 0; text-align: center; color: #8b8a85; }
+""", f"""
+<svg width="1200" height="210" viewBox="0 0 1200 210">{trabant_tesla(1200, 210)}</svg>
+<div class="center">
+  <div class="logo"><img src="{asset('velky-technicak/assets/favicon.svg')}" alt=""><span>Velký techničák</span></div>
+  <p>Je v českém registru vozidel víc trabantů, nebo tesel? <b>Hádejte</b>, pak v grafu uvidíte, ze kterých let jsou.</p>
+</div>
+<span class="site">simonstastny.cz</span>
+"""
+
+
+def trabant_tesla(w, h):
+    # the game's own chart: Trabants and Teslas by year of first registration
+    data = json.loads((ROOT / "velky-technicak/data/vehicles.json").read_text())
+    start = 1960 - data["from"]
+    rows = [(data["items"][k]["y"][start:], c) for k, c in (("trabant", "#e4572e"), ("tesla", "#00b8d9"))]
+    top = max(max(v) for v, _ in rows)
+    out = ""
+    for v, c in rows:
+        line = " L".join(f"{w * i / (len(v) - 1):.1f} {h - (h - 12) * n / top:.1f}" for i, n in enumerate(v))
+        out += f'<path d="M{line} L{w} {h} L0 {h}Z" fill="{c}" opacity=".18"/><path d="M{line}" fill="none" stroke="{c}" stroke-width="5"/>'
+    return out
+
+
 def pragrep():
     return logo_card(asset("pragrep/assets/logo.png"), 760,
                      "Napište jméno nebo <b>regulární výraz</b> a všechny odpovídající pražské ulice se rozsvítí na mapě.")
@@ -342,7 +377,8 @@ p {{ margin-top: 28px; font: 500 30px/1.35 "Barlow"; text-wrap: pretty; }}
 
 CARDS = {
     "home": home, "podvodnik": podvodnik, "secret-hitler": secret_hitler, "today": today,
-    "praggle": praggle, "okreska": okreska, "horni-dolni": horni_dolni, "souboj-rodu": souboj_rodu, "pragrep": pragrep,
+    "praggle": praggle, "okreska": okreska, "horni-dolni": horni_dolni, "souboj-rodu": souboj_rodu,
+    "velky-technicak": velky_technicak, "pragrep": pragrep,
     "czech-grepublic": czech_grepublic, "waffles": waffles, "clustra": clustra, "rodokmen": rodokmen,
     "trondheim-port": trondheim_port,
 }

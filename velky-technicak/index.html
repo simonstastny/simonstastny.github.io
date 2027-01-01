@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <script async src="/analytics.js"></script>
+  <script defer src="/credit.js" data-place="flow" data-into="#how"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Velký techničák – čeho je v registru víc?</title>
+  <!-- Link previews (Facebook, WhatsApp, Messenger, Slack, X…). Cards are drawn by og/build.py. -->
+  <meta name="description" content="Kvíz z českého registru vozidel: je v něm víc trabantů, nebo tesel? Hádejte, a pak v grafu uvidíte, ze kterých let pocházejí.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Šimon Šťastný">
+  <meta property="og:locale" content="cs_CZ">
+  <meta property="og:title" content="Velký techničák – čeho je v registru víc?">
+  <meta property="og:description" content="Kvíz z českého registru vozidel: je v něm víc trabantů, nebo tesel? Hádejte, a pak v grafu uvidíte, ze kterých let pocházejí.">
+  <meta property="og:image" content="https://simonstastny.cz/og/velky-technicak.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Velký techničák – čeho je v registru víc?">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The chart shown after each answer; before it, an empty frame. -->
+  <main id="stage">
+    <div id="chart-head">
+      <h2 id="chart-title"></h2>
+      <button id="as-table" type="button" aria-pressed="false" data-i18n="asTable" hidden>Tabulka</button>
+    </div>
+    <div id="chart"></div>
+    <div id="table" hidden></div>
+    <div id="paint" hidden></div>
+  </main>
+
+  <!-- Texts are Czech; app.js swaps them for English (keys in its I18N table). -->
+  <div id="sidebar">
+    <header id="brand">
+      <div id="logo"><img src="assets/favicon.svg" alt="" width="40" height="40"><span>Velký<br>techničák</span></div>
+      <div id="lang" role="group" aria-label="Jazyk" data-i18n-label="langGroup">
+        <button type="button" data-lang="cs" lang="cs" title="Čeština">CS</button>
+        <button type="button" data-lang="en" lang="en" title="English">EN</button>
+      </div>
+    </header>
+
+    <div id="panel">
+      <!-- Question number with one dot per round, and the running score. -->
+      <div class="top-row">
+        <div class="progress">
+          <span id="round" class="muted" data-i18n="loading">Načítám…</span>
+          <span id="dots" aria-hidden="true"></span>
+        </div>
+        <div class="total"><span id="total" class="num">0</span> <span class="muted" data-i18n="points">bodů</span></div>
+      </div>
+
+      <!-- One question: intro, question, the options, and after picking one the verdict. -->
+      <div id="play" hidden>
+        <!-- A word on the options, then the question itself. -->
+        <p id="intro"></p>
+        <h1 id="prompt"></h1>
+        <div id="options" role="group"></div>
+        <div id="verdict" role="status" aria-live="polite"></div>
+        <div id="after" hidden>
+          <span id="legend" class="muted"></span>
+          <button id="next" type="button" class="primary"></button>
+        </div>
+      </div>
+
+      <!-- End of the game: total, every round, play again. -->
+      <div id="result" hidden>
+        <div id="score-card" class="score-card">
+          <div class="muted" data-i18n="doneHead">Hotovo! Celkem</div>
+          <div id="score" class="score"></div>
+          <div id="score-desc" class="muted"></div>
+        </div>
+        <ol id="recap"></ol>
+        <button id="again" type="button" class="primary" data-i18n="again">Hrát znovu</button>
+      </div>
+    </div>
+
+    <section id="how" class="box">
+      <h2 data-i18n="howTitle">Jak hrát</h2>
+      <p id="how-text"></p>
+      <p id="how-data"></p>
+    </section>
+  </div>
+
+  <div id="tooltip" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
